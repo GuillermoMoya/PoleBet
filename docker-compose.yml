@@ -375,6 +375,12 @@ services:
       TOKEN_DESDE_ORQUESTADOR: ${TOKEN_ORQUESTADOR_PAGOS}
       TOKEN_DESDE_MOTOR: ${TOKEN_MOTOR_PAGOS}
       COP_PER_TOKEN: ${COP_PER_TOKEN}
+      # Torneo (HU2-06/11/12). Pagos es la fuente de verdad: guarda fichas y
+      # comision en events al crear el evento y usa el % minimo apostado en el
+      # reparto del botin. El Motor recibe los mismos valores del .env.
+      EVENT_INITIAL_CHIPS: ${EVENT_INITIAL_CHIPS:-1000}
+      EVENT_COMMISSION_PCT: ${EVENT_COMMISSION_PCT:-10}
+      EVENT_MIN_WAGER_PCT: ${EVENT_MIN_WAGER_PCT:-50}
     depends_on:
       postgres-pagos:
         condition: service_healthy
@@ -437,11 +443,11 @@ services:
       OBSERVATION_WINDOW_SECONDS: ${OBSERVATION_WINDOW_SECONDS}
       ALLOWED_ORIGINS: ${ALLOWED_ORIGINS}
       HTTP_PORT: "8080"
-      # HU2-11: parametros del torneo para el ranking y la barra de avance.
-      # Los mismos nombres que usa Pagos (HU2-06); valores por defecto si no
-      # estan en el .env. El motor igual trae defaults internos (1000/10/50).
+      # HU2-11: parametros del torneo para el ranking en vivo y la barra de
+      # avance. La fuente de verdad es Pagos (fichas reales y reparto); el motor
+      # recibe los mismos valores del .env para que el ranking coincida. La
+      # comision no la usa el motor: solo la recibe Pagos.
       EVENT_INITIAL_CHIPS: ${EVENT_INITIAL_CHIPS:-1000}
-      EVENT_COMMISSION_PCT: ${EVENT_COMMISSION_PCT:-10}
       EVENT_MIN_WAGER_PCT: ${EVENT_MIN_WAGER_PCT:-50}
     # Escenario 4: llave PÚBLICA de Usuarios para verificar X-User-Token. Solo
     # sirve para verificar; sin ella el servicio no arranca
