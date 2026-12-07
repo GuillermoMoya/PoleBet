@@ -1,5 +1,8 @@
 # HU-11 — Abrir y cerrar un mercado (administrador)
 
+> **Documento histórico del Prototipo 1.** No describe el sistema actual.
+> El mercado manual del admin sigue montado en el Motor y en el Front, pero el P2 apuesta con los mercados estáticos (HU2-07) y dinámicos (HU2-08). Su retiro está pendiente de decisión: ver `../limpieza-prototipo-1.md`.
+
 ## Qué cubre
 
 | ID     | Requisito                                                                                      |

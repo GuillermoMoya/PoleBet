@@ -1,5 +1,8 @@
 # HU-04 — Ingesta de datos de carrera desde OpenF1
 
+> **Documento histórico del Prototipo 1.** No describe el sistema actual.
+> Hoy la ingesta de OpenF1 la hace el servicio Ingestor (HU2-16/19): ver `services/ingestor/README.md`.
+
 ## Contexto
 
 El motor de apuestas necesita datos reales de una carrera para que los

@@ -45,7 +45,7 @@ const (
 // Gana "Sí" si la reproduccion de la carrera emite al menos un evento de
 // posicion entre cierra_en y observa_hasta; gana "No" si no emite ninguno
 // mientras la reproduccion esta corriendo. La regla completa esta en
-// internal/liquidacion y en documentation/hu-07-liquidacion-apuestas.md.
+// internal/liquidacion y en documentation/p1/hu-07-liquidacion-apuestas.md.
 //
 // Decisiones:
 //   - El tipo lo fija Abrir; el admin no lo elige. El validador de la

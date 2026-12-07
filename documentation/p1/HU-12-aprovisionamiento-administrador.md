@@ -1,5 +1,8 @@
 # HU-12 — Aprovisionamiento inicial del administrador
 
+> **Documento histórico del Prototipo 1.** No describe el sistema actual.
+> Hoy el administrador inicial lo crea Usuarios al arrancar (`ADMIN_EMAIL`, `ADMIN_PASSWORD`, `ADMIN_NAME`): ver `services/usuarios/README.md`.
+
 ## Alcance implementado en esta fase
 
 Pagos valida que `ADMIN_EMAIL` y `ADMIN_PASSWORD` estén configurados y no sean
