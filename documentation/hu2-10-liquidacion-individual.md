@@ -49,6 +49,6 @@ UPDATE markets SET status = 'cerrado', winning_option = 'VER' WHERE id = '<marke
 En ≤ 5 s las apuestas pasan a `won`/`lost`, el ganador recibe sus tokens y el mercado queda `liquidado`
 (si también tiene apuestas de torneo pendientes, queda `cerrado` hasta liquidarlas).
 
-## Pendiente
-- El worker del P1 (`internal/liquidacion`) sigue liquidando los mercados de Mongo
-  (flujo heredado, ver [`limpieza-prototipo-1.md`](limpieza-prototipo-1.md)).
+## Historia
+- Este worker es el único que liquida. El del P1 (`internal/liquidacion`, mercados
+  de Mongo) se retiró (ver [`limpieza-prototipo-1.md`](limpieza-prototipo-1.md)).

@@ -46,12 +46,11 @@ seguro, HTTPS) está documentado en
 limiting) en los README del Gateway y de Usuarios, con los resultados de carga
 en [`../resultados/`](../resultados/).
 
-## Pendiente de decisión
+## Histórico
 
 - [`limpieza-prototipo-1.md`](limpieza-prototipo-1.md): inventario de lo que
-  queda del P1 y qué hacer con cada cosa.
-
-## Histórico
+  quedaba del P1, los problemas de código encontrados al sincronizar la
+  documentación y cómo se resolvió cada uno.
 
 - [`p1/`](p1/README.md): documentación del Prototipo 1. No describe el sistema
   actual.

@@ -48,7 +48,7 @@ aquí: lo valida el Orquestador con el `rol` de la identidad firmada (`X-User-To
 | `TOKEN_DESDE_ORQUESTADOR`, `TOKEN_DESDE_MOTOR` | tokens de servicio aceptados (solo la app HTTP; en el compose salen de `TOKEN_ORQUESTADOR_PAGOS` y `TOKEN_MOTOR_PAGOS` del `.env`) |
 | `COP_PER_TOKEN` | tasa de la compra (1000 por defecto) |
 | `RABBITMQ_URL` | solo el consumidor; sin ella no arranca |
-| `EVENT_BUY_IN`, `EVENT_INITIAL_CHIPS`, `EVENT_COMMISSION_PCT`, `EVENT_MIN_PLAYERS`, `EVENT_MIN_WAGER_PCT` | torneo (HU2-06, HU2-12). El compose no las pasa a Pagos: se usan los valores por defecto de `app/core/config.py` (100, 1000, 10, 4, 50) |
+| `EVENT_BUY_IN`, `EVENT_INITIAL_CHIPS`, `EVENT_COMMISSION_PCT`, `EVENT_MIN_PLAYERS`, `EVENT_MIN_WAGER_PCT` | torneo (HU2-06, HU2-12). Por defecto 100, 1000, 10, 4 y 50 (`app/core/config.py`). El compose le pasa a Pagos `EVENT_INITIAL_CHIPS`, `EVENT_COMMISSION_PCT` y `EVENT_MIN_WAGER_PCT` desde `.env` (los mismos que recibe el Motor para el ranking); Pagos es la fuente de verdad |
 
 ## Billetera (T2-03, HU2-04)
 

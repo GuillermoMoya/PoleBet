@@ -394,13 +394,11 @@ Cada flujo traduce las respuestas del servicio que llama a la tabla de errores d
 
 ## 5. Rutas internas que faltan
 
-Rutas que el Orquestador ya llama y que todavía no existen en el destino. Todas exigen `X-Internal-Service-Token`.
-
-| Servicio | Ruta | Para | Por acordar con |
-| --- | --- | --- | --- |
-| Motor | `GET /internal/torneos/{evento_id}/jugadores/{user_id}` → `{fichas, puesto, fichas_apostadas}` | Página SSR | Guillermo (HU2-11) |
-
-Mientras no exista, en la página SSR los eventos con torneo `activo` salen con `fichas` y `puesto` en `null` y el aviso «No pudimos cargar tus fichas en vivo.».
+Ninguna: todas las rutas que llama el Orquestador existen en su destino. La última
+en llegar fue `GET /internal/torneos/{evento_id}/jugadores/{user_id}` del Motor →
+`{fichas, puesto, fichas_apostadas}` (404 si el jugador no está en el torneo de
+Redis, 503 sin Redis). Si falla, la página SSR saca `fichas` y `puesto` en `null`
+con el aviso «No pudimos cargar tus fichas en vivo.».
 
 ## 6. Preguntas abiertas
 

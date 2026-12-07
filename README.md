@@ -11,9 +11,10 @@ Python, TypeScript, C# y Rust).
 > **Estado.** Las historias del Prototipo 2 están implementadas y el
 > **Prototipo 3** agregó los escenarios de seguridad (ver
 > [Prototipo 3](#prototipo-3-escenarios-de-seguridad)). Numeración de historias:
-> **HU-NN** es del Prototipo 1 y **HU2-NN** del Prototipo 2. Lo que queda del P1
-> está inventariado en
-> [`documentation/limpieza-prototipo-1.md`](documentation/limpieza-prototipo-1.md).
+> **HU-NN** es del Prototipo 1 y **HU2-NN** del Prototipo 2. El código heredado del P1
+> se retiró; el registro está en
+> [`documentation/limpieza-prototipo-1.md`](documentation/limpieza-prototipo-1.md)
+> y la documentación histórica en [`documentation/p1/`](documentation/p1/README.md).
 
 ## Arquitectura (Vista C&C)
 
@@ -34,10 +35,6 @@ otro: todo dato ajeno se pide por contrato (REST, WebSocket o AMQP).
 | **Ingestor**      | Lógica        | Go                   | escribe MongoDB     |
 | **Admin**         | Lógica        | Python / FastAPI     | —                   |
 | **Broker**        | Asíncrono     | RabbitMQ             | —                   |
-
-El Motor todavía escribe en MongoDB las colecciones del mercado manual del P1
-(`mercados`, `apuestas_contexto`); ver
-[`services/motor/README.md`](services/motor/README.md).
 
 La única puerta al host es el **Gateway** (443 HTTPS; el 80 solo redirige a
 HTTPS). Todos los demás puertos existen solo dentro de las redes de Docker
@@ -195,13 +192,9 @@ Todo se configura en `.env` (copiado de `.env.example`). Variables clave:
 | `JWT_SECRET` / `JWT_EXPIRE_MINUTES`        | Firma y duración de la cookie de sesión (solo los tiene Usuarios) |
 | `TOKEN_ORQUESTADOR_USUARIOS`, `TOKEN_ORQUESTADOR_PAGOS`, `TOKEN_ORQUESTADOR_MOTOR`, `TOKEN_MOTOR_PAGOS` | Tokens de servicio para `/internal/*`, uno por par llamador → destino (mín. 32 caracteres, distintos entre sí; escenario 4) |
 | `COP_PER_TOKEN`                            | Tasa fija COP → token (RF-05)                  |
+| `EVENT_INITIAL_CHIPS` / `EVENT_COMMISSION_PCT` / `EVENT_MIN_WAGER_PCT` | Torneo: fichas por inscrito, comisión de la casa y % mínimo apostado para cobrar (HU2-06/11/12). Pagos es la fuente de verdad; el Motor recibe los mismos valores para el ranking |
 | `ADMIN_EMAIL` / `ADMIN_PASSWORD` / `ADMIN_NAME` | Administrador inicial; Usuarios lo crea al arrancar |
-| `BETTING_WINDOW_SECONDS` / `OBSERVATION_WINDOW_SECONDS` | Ventanas de apuesta y de observación de los mercados dinámicos y del mercado manual del P1 (RF-10/13, RNF-19) |
-
-`EVENT_INITIAL_CHIPS`, `EVENT_COMMISSION_PCT` y `EVENT_MIN_WAGER_PCT` no están
-en `.env.example`: Pagos y el Motor usan sus valores por defecto (1000, 10 y 50).
-Compose solo se los pasa al Motor, así que si los defines en `.env` los dos
-servicios quedan con valores distintos.
+| `BETTING_WINDOW_SECONDS` / `OBSERVATION_WINDOW_SECONDS` | Ventanas de apuesta y de observación de los mercados dinámicos (RF-10/13, RNF-19) |
 
 ## Prototipo 3: escenarios de seguridad
 

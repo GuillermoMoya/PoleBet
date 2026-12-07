@@ -73,24 +73,15 @@ fichas y puesto. Al terminar el mercado difunde el ranking una vez. Si la apuest
 no tiene reserva en Redis, se marca `lost` con 0 fichas (nunca se le descontaron).
 Detalle en [`hu2-10-liquidacion-individual.md`](hu2-10-liquidacion-individual.md).
 
-El worker del P1 (HU-07, `internal/liquidacion`, mercados de MongoDB) también
-tiene una rama de torneo. Por cada apuesta del mercado decide según el **modo**
-del contexto guardado en MongoDB. Ningún flujo actual guarda `modo: "torneo"` en
-`apuestas_contexto` (el `POST /apuestas` del P1 solo hace individuales), así que en
-la práctica esa rama no se ejecuta:
+El worker del P1 (HU-07, `internal/liquidacion`) tenía una rama de torneo que
+nunca corría; se retiró junto con el resto del mercado manual del P1 (ver
+[`limpieza-prototipo-1.md`](limpieza-prototipo-1.md)).
 
-```
-            ┌─ modo = individual ─▶ Pagos.Liquidar (tokens)      [HU-07, sin cambios]
-apuesta ────┤
-            └─ modo = torneo ─────▶ fichas.Almacen.Liquidar (Redis) + resultado + ranking
-```
-
-- **Individual:** exactamente igual que antes (puntos a Pagos). No se tocó esa
-  ruta salvo para dejarla pasar.
-- **Torneo:** se paga en fichas, se marca el contexto como liquidado en MongoDB
-  (con `puntos = 0`, el torneo no usa puntos) y se envía `resultado_apuesta` con
-  fichas y puesto. Tras liquidar todas las apuestas de torneo del mercado, se
-  difunde el ranking una vez.
+Para la página del usuario (HU2-03), el Motor expone
+`GET /internal/torneos/{evento_id}/jugadores/{user_id}` →
+`{fichas, puesto, fichas_apostadas}` (`internal/torneos`, sobre
+`Almacen.Jugador`). Solo lo llama el Orquestador con su token de servicio;
+responde 404 si el jugador no está en el torneo de Redis y 503 sin Redis.
 
 ### Idempotencia (RNF-12), la decisión central
 
@@ -215,7 +206,7 @@ En `services/motor`, dentro de un contenedor `golang:1.25-alpine`:
 ```
 go build ./...   # compila
 go vet ./...     # sin observaciones
-go test ./...    # todos los paquetes OK, incluidos internal/fichas e internal/liquidacion
+go test ./...    # todos los paquetes OK, incluidos internal/fichas e internal/torneos
 ```
 
 Pruebas nuevas (`internal/fichas`):

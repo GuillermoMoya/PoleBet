@@ -9,18 +9,17 @@ borra, qué se archiva como referencia y qué se renombra.
 
 ## Estado
 
-Ya se hizo (rama `docs/sincronizar-documentacion`):
+**Cerrado.** Todo lo de este inventario se resolvió en dos ramas:
 
-- §2: los documentos del P1 se movieron a [`p1/`](p1/README.md), con una nota
-  de «documento histórico» al inicio de cada `.md`, y se corrigieron los enlaces.
-- §5: se borraron `mock-ws.mjs` y `dev-jwt.mjs`, sus scripts de `package.json`,
-  la dependencia `ws` y el modo `mock` de `vite.config.ts`.
-- §6: se corrigió el encabezado de `services/motor/main.go`.
-- Los README de la raíz y de cada servicio, las fichas `hu2-*.md` y
-  `orquestador-api.md` se sincronizaron con el código.
+- `docs/sincronizar-documentacion`: documentos del P1 archivados en
+  [`p1/`](p1/README.md), scripts de desarrollo obsoletos borrados (§5) y
+  documentación sincronizada con el código.
+- `fix/problemas-verificados`: se retiró el mercado manual del P1 (§1.2, §3.1,
+  §4, §7), se unificó la barra de Mi página (§1.1) y se corrigieron los
+  problemas de código de §8 (tabla con el commit de cada uno).
 
-Sigue pendiente: la decisión de §1.2 (y con ella §3.1, §4 y §7), la barra
-duplicada de §1.1 y lo que se encontró al sincronizar (§8).
+Las secciones 1 a 7 se dejan como estaban para conservar el razonamiento de la
+decisión.
 
 ## Cómo leer esta lista
 
@@ -199,33 +198,32 @@ del P2 y se queda; confirma la convivencia P1/P2.)
 
 ---
 
-## 8. Problemas de código encontrados al sincronizar (verificados)
+## 8. Problemas de código encontrados al sincronizar
 
-Se verificaron con el stack levantado (`docker compose up --build`, volúmenes
-nuevos) o leyendo el código, según se indica. Ninguno está corregido.
+Se verificaron con el stack levantado o leyendo el código, y luego se
+corrigieron en la rama `fix/problemas-verificados`.
 
-| # | Problema | Veredicto | Cómo se verificó |
+| # | Problema | Cómo se verificó | Resolución |
 |---|---|---|---|
-| 1 | El mercado manual del P1 no funciona detrás del Gateway | **Real** | Con sesión de jugador y de admin: `GET /api/motor/mercados/actual`, `POST /api/motor/apuestas`, `POST /api/motor/mercados`, `GET /api/motor/health` y `GET /api/pagos/health` responden **404** (`404 page not found` del Orquestador). `Admin.tsx`, `MercadoJugador` y las tarjetas de `/estado` están rotos |
-| 2 | El Motor escribe en MongoDB | **Real** | Al arrancar con Mongo vacío el Motor crea el índice `uq_un_mercado_abierto` en `mercados` (no lo crea `db/mongo/init` ni el Ingestor). El resto de escrituras (`mercados`, `apuestas_contexto`) son del flujo del P1 y solo ocurren con datos viejos, porque sus rutas son inalcanzables (1). El Motor usa el mismo usuario root de Mongo que el Ingestor: nada impide que escriba |
-| 3 | Una base de Usuarios anterior al escenario 5 rompe el login | **Real, y peor**: Usuarios **no arranca** | Se borraron `failed_login_attempts` y `locked_until` y se reinició Usuarios: `UndefinedColumn ... Application startup failed`, el contenedor queda reiniciándose y el login da 502 |
-| 4 | Falta `GET /internal/torneos/{evento_id}/jugadores/{user_id}` en el Motor | **Real** | El Orquestador la llama (`internal/pagina/pagina.go:275`); el Motor no la registra y responde 404. Con torneo activo, "Mi página" muestra fichas y puesto nulos y el aviso de error |
-| 5 | `/api/admin/login` sin `limit_req` | **Real** | 60 peticiones simultáneas: `/api/admin/login` responde 60×401; `/api/auth/login` responde 20×401 y 40×429 |
-| 6 | `EVENT_*` distintos entre Motor y Pagos | **Real, impacto acotado** | Leyendo código: compose solo se las pasa al Motor y Pagos en Docker siempre usa sus valores por defecto. Las fichas reales y el reparto salen de Pagos; los valores del Motor solo alimentan el ranking en vivo (`min_apostado`, `elegible`, `avance_pct`). Si alguien las define en `.env`, el ranking puede mostrar «elegible» a quien Pagos no le paga. `EVENT_COMMISSION_PCT` se valida en el Motor y no se usa |
-| 7 | Proxy de desarrollo del front apunta a puertos que no existen | **Real** | `localhost:8000` y `localhost:8080` no responden; `http://localhost:80` responde 301 a HTTPS. `servidor.mjs` usa `http://gateway:80` por defecto (compose le pasa `:8080`, así que solo afecta fuera de compose) |
-| 8 | Rama de torneo (HU2-11) del worker `liquidacion` nunca corre | **Real** | Leyendo código: los únicos que escriben `apuestas_contexto` son `internal/apuestas` (sin `modo`, `evento_id` ni `multiplicador`) y el propio worker. Las apuestas de torneo del P2 las liquida `internal/liquidar`. La rama no tiene tests |
-| 9 | `GET /` del Motor dice "Prototipo 1" | **Real** | Responde `{"message":"Motor de apuestas - Prototipo 1","service":"motor"}` |
-| 10 | Comentarios desactualizados | **Reales** (todos) | Ver la lista de abajo. No se encontró ningún sitio que confíe en `X-User-Id` escrito por el cliente: Admin lo lee de la respuesta de Usuarios y el Gateway lo borra en todas las rutas |
-| 11 | `horarios` (RF-27) no cuenta apuestas de torneo | **No es bug**: es decisión documentada | `hu2-22-horarios-participacion.md` las excluye a propósito (se pagan en fichas, `horarios` mide tokens). Solo el comentario de `horarios.py` está desactualizado |
+| 1 | El mercado manual del P1 no funcionaba detrás del Gateway | `/api/motor/mercados/actual`, `/api/motor/apuestas`, `/api/motor/mercados` y `/api/pagos/health` daban 404 con sesión de jugador y de admin | Retirado del Motor (`21f6a56`) y del Front (`a90dbf1`). `/admin` queda como aviso de que la administración es por la CLI y `/estado` revisa el `/health` del Gateway |
+| 2 | El Motor escribía en MongoDB (índice `uq_un_mercado_abierto`, `mercados`, `apuestas_contexto`) | El índice aparecía al arrancar con Mongo vacío | Sin el código del P1 el Motor ya no escribe en Mongo (RNF-18). El Ingestor dejó de escribir `reproducciones` y `emitido_en`, que solo leía el P1, y el init de Mongo ya no crea esas colecciones (`8ed1474`) |
+| 3 | Una base de Usuarios anterior al escenario 5 impedía arrancar | Sin `failed_login_attempts`/`locked_until`, Usuarios fallaba con `UndefinedColumn` | `init_db` agrega las columnas que falten (`COLUMNAS_AGREGADAS`, `ADD COLUMN IF NOT EXISTS`), con prueba (`c065d9f`) |
+| 4 | Faltaba `GET /internal/torneos/{evento_id}/jugadores/{user_id}` en el Motor | 404 desde el Orquestador | Implementada en `internal/torneos` sobre `Almacen.Jugador` (`2c7239e`, cableada en `21f6a56`) |
+| 5 | `/api/admin/login` sin límite de peticiones | 60 peticiones simultáneas: 60×401 | Comparte la zona `login_req` con `/api/auth/` y el resto de `/api/admin/` usa `api_req` (`e556aed`). Ahora: 20×401 y 40×429 |
+| 6 | `EVENT_*` distintos entre Motor y Pagos | Compose solo los pasaba al Motor | Compose los pasa a Pagos (fuente de verdad) y al Motor; `EVENT_COMMISSION_PCT`, que el Motor no usaba, sale del Motor; documentados en `.env.example` (`113c4b2`) |
+| 7 | El proxy de desarrollo del front apuntaba a puertos inexistentes | `localhost:8000`/`:8080` sin respuesta y `:80` con 301 | El proxy va a `https://localhost` y el SSR a `http://gateway:8080` (`bfa0f52`); el proxy reescribe el `Origin` del WebSocket (`baa7fa0`). Probado: login, página, `/health` y `/api/ws` por Vite |
+| 8 | La rama de torneo del worker del P1 nunca corría | Nadie escribía `modo` en `apuestas_contexto` | Se borró con el worker (`21f6a56`) |
+| 9 | `GET /` del Motor decía "Prototipo 1" | Respuesta en vivo | "Motor de apuestas de PoleBet" (`21f6a56`) |
+| 10 | Comentarios desactualizados | Lista de abajo | Corregidos (`a979539`, `a90dbf1`, `21f6a56`, `5e6c483`) |
+| 11 | `horarios` no cuenta apuestas de torneo | Decisión documentada en HU2-22 | No era bug; se corrigió el comentario de `horarios.py` (`a979539`) |
+| 12 | El bloqueo progresivo del login se saltaba con peticiones simultáneas | 60 fallos en paralelo: 60×401 y contador en 4 | El login toma la fila con `SELECT ... FOR UPDATE`, con prueba de concurrencia (`6840a39`). Ahora 15 fallos en paralelo: 4×401 y 11×429 |
+| 13 | Con la cuenta bloqueada Admin respondía 502 | `502 {"detail":"Error en Usuarios (429)"}` | Admin reenvía el 429 con el mensaje y el `Retry-After` de Usuarios, con prueba (`bbe6377`) |
 
-### Encontrados durante la verificación
+También se corrigió: `/api/admin/` respondía por HTTP en el server interno 8080;
+ahora solo por HTTPS (`5e6c483`). La barra de Mi página (§1.1) comparte los
+enlaces con la del sitio (`4c20f1d`).
 
-| # | Problema | Cómo se verificó |
-|---|---|---|
-| 12 | El bloqueo progresivo del login se salta con peticiones concurrentes | 60 intentos fallidos simultáneos contra la cuenta admin por `/api/admin/login` (sin límite del Gateway, ver 5): los 60 respondieron 401 y el contador quedó en 4. `services/usuarios/app/services/auth.py:88-96` lee y suma `failed_login_attempts` sin bloquear la fila (`SELECT ... FOR UPDATE` o `UPDATE ... SET x = x + 1`) |
-| 13 | Con la cuenta bloqueada, Admin responde **502** en vez de 429 | Intentos seguidos por `/api/admin/login`: `502 {"detail":"Error en Usuarios (429)"}`. `services/admin/app/sesion.py:90-95` solo traduce el 401; cualquier otro código lo convierte en 502 |
-
-### Comentarios y textos desactualizados (10)
+### Comentarios y textos que estaban desactualizados (10)
 
 - `services/motor/internal/liquidacion/liquidacion.go` y `mongo.go`: citan
   `ingest/replay.go`, que ya no existe.
