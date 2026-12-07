@@ -184,3 +184,32 @@ def test_bloqueo_progresivo_tras_fallos_seguidos(client, jugador):
         assert user.failed_login_attempts == 0
         assert user.locked_until is None
 
+
+@requires_db
+def test_fallos_simultaneos_no_se_saltan_el_bloqueo(jugador):
+    # Una rafaga en paralelo a la misma cuenta: con la fila bloqueada cada
+    # fallo ve el contador del anterior, asi que se cuentan todos y la cuenta
+    # queda bloqueada (antes varios leian el mismo valor y se perdian fallos).
+    from concurrent.futures import ThreadPoolExecutor
+
+    from app.services.auth import CuentaBloqueada, ProveedorLocal
+
+    def intentar(_):
+        with SessionLocal() as db:
+            try:
+                ProveedorLocal().autenticar(db, jugador["email"], "clave-mala")
+                return "401"
+            except CuentaBloqueada:
+                return "429"
+
+    with ThreadPoolExecutor(max_workers=10) as hilos:
+        resultados = list(hilos.map(intentar, range(10)))
+
+    with SessionLocal() as db:
+        user = db.scalar(select(User).where(User.email == jugador["email"]))
+        # Los 4 primeros (3 libres + el que bloquea) responden 401; el resto, 429.
+        assert resultados.count("401") == 4
+        assert resultados.count("429") == 6
+        assert user.failed_login_attempts == 4
+        assert user.locked_until is not None
+
