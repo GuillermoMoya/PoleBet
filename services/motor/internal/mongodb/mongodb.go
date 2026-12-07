@@ -1,8 +1,8 @@
 // Package mongodb abre y cierra la conexion del motor con su base de datos.
 //
-// El motor es el unico dueño de MongoDB (eventos de carrera, mercados y
-// contexto). Cada modulo recibe *mongo.Database y usa sus colecciones; ojo
-// con los validadores de db/mongo/init: monto y puntos_otorgados son int32.
+// El motor solo lee MongoDB: la carrera (simulaciones, eventos_carrera,
+// pilotos, trazado) la escribe el Ingestor. Cada modulo recibe
+// *mongo.Database y consulta sus colecciones.
 package mongodb
 
 import (

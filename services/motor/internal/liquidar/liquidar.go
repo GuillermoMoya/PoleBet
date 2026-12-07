@@ -26,9 +26,6 @@
 // Sin Redis (Fichas nil) las de torneo quedan pendientes y el mercado espera.
 // Torneo cancelado (<4 inscritos): no hay fichas y el Motor apuesta todo en
 // individual, asi que el paso 3 no encuentra nada.
-//
-// Este worker no reemplaza al del P1 (paquete liquidacion), que sigue
-// leyendo los mercados de Mongo.
 package liquidar
 
 import (

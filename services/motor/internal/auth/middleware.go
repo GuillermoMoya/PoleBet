@@ -11,8 +11,8 @@ import (
 //
 // Uso en un modulo:
 //
-//	mux.Handle("POST /apuestas", a.ExigirSesion(http.HandlerFunc(apostar)))
-//	mux.Handle("POST /mercados", a.ExigirRol(auth.RolAdmin, http.HandlerFunc(abrir)))
+//	mux.Handle("GET /posiciones", a.ExigirSesion(http.HandlerFunc(foto)))
+//	mux.Handle("POST /admin/algo", a.ExigirRol(auth.RolAdmin, http.HandlerFunc(h)))
 //
 // y dentro del handler: sesion, _ := auth.SesionDe(r.Context())
 type Autenticador struct {

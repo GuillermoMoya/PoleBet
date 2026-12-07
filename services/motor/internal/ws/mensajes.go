@@ -12,9 +12,6 @@ type Mensaje struct {
 // front y los demas modulos usen el mismo nombre.
 const (
 	TipoPosiciones       = "posiciones"        // difusion (HU-05)
-	TipoMercadoAbierto   = "mercado_abierto"   // difusion (HU-11)
-	TipoMercadoCerrado   = "mercado_cerrado"   // difusion (HU-11)
-	TipoMercadoLiquidado = "mercado_liquidado" // difusion (HU-07)
 	TipoResultadoApuesta = "resultado_apuesta" // a un usuario (HU-08)
 	TipoRankingTorneo    = "ranking_torneo"    // difusion (HU2-11)
 	TipoMercadoDinamico  = "mercado_dinamico"  // difusion (HU2-08): abre, cierra y resuelve

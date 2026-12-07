@@ -24,8 +24,8 @@
 // Torneo: el id se deriva de (usuario, mercado), asi que cualquier reintento
 // cae en la misma reserva y no descuenta dos veces.
 //
-// Este paquete reemplaza la ruta del P1 (POST /apuestas con JWT, paquete
-// apuestas). Ese paquete sigue vivo porque lo usa la liquidacion del P1.
+// Este paquete reemplaza la ruta del P1 (POST /apuestas con JWT), que ya se
+// retiro del motor.
 package apostar
 
 import (

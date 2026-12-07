@@ -4,12 +4,21 @@
 // propio paquete bajo internal/ y registra sus rutas con Register(mux, ...),
 // para que cada HU se agregue sin editar el codigo de las demas.
 //
-//   - GET /health : healthcheck (503 si MongoDB no responde)
-//   - GET /ws     : WebSocket para datos en vivo (exige la cookie de sesion)
-//   - POST /mercados, GET /mercados/actual : ciclo del mercado (HU-11)
-//   - GET /posiciones : tabla de posiciones en vivo (HU-05)
-//   - worker HU2-08: abre, cierra y resuelve las dinamicas en Pagos
-//   - lector HU2-15: difunde la pista y las coordenadas para el visor
+// Rutas (las /internal/* exigen X-Internal-Service-Token del Orquestador;
+// el Gateway solo expone /api/ws hacia el motor):
+//
+//   - GET /, GET /health : identificacion y healthcheck (503 si MongoDB no responde)
+//   - GET /ws : WebSocket para datos en vivo (exige X-User-Token, lo pone el Gateway)
+//   - GET /posiciones : foto de posiciones (X-User-Token, HU-05 / HU2-14)
+//   - GET /internal/posiciones : la misma foto para el Orquestador (HU2-14)
+//   - POST /internal/apuestas : registra una apuesta (HU2-09)
+//   - GET /internal/dinamica-actual : mercado dinamico vigente (HU2-08)
+//   - GET /internal/torneos/{evento_id}/jugadores/{user_id} : fichas y puesto en vivo (HU2-11)
+//
+// Workers: estaticas (HU2-07), dinamicas (HU2-08), liquidacion (HU2-10),
+// ranking (HU2-13), cierre del torneo (HU2-12), lectores de la carrera
+// (HU2-14) y del visor (HU2-15). El motor solo lee MongoDB (lo escribe el
+// Ingestor); los mercados y apuestas viven en Pagos y las fichas en Redis.
 package main
 
 import (
@@ -24,7 +33,6 @@ import (
 	"time"
 
 	"github.com/arquisoft/motor/internal/apostar"
-	"github.com/arquisoft/motor/internal/apuestas"
 	"github.com/arquisoft/motor/internal/auth"
 	"github.com/arquisoft/motor/internal/carrera"
 	"github.com/arquisoft/motor/internal/cierre"
@@ -34,11 +42,10 @@ import (
 	"github.com/arquisoft/motor/internal/fichas"
 	"github.com/arquisoft/motor/internal/health"
 	"github.com/arquisoft/motor/internal/httpx"
-	"github.com/arquisoft/motor/internal/liquidacion"
 	"github.com/arquisoft/motor/internal/liquidar"
-	"github.com/arquisoft/motor/internal/mercados"
 	"github.com/arquisoft/motor/internal/mongodb"
 	"github.com/arquisoft/motor/internal/posiciones"
+	"github.com/arquisoft/motor/internal/torneos"
 	"github.com/arquisoft/motor/internal/visor"
 	"github.com/arquisoft/motor/internal/ws"
 
@@ -69,7 +76,7 @@ func main() {
 	// sin REDIS_URL el motor arranca igual y las apuestas de torneo no se
 	// liquidan (quedan reintentables). Asi una demo sin torneo no necesita
 	// Redis y el resto de HU no se ve afectado.
-	liquidadorTorneo, cerrarRedis := construirTorneo(ctx, cfg, hub)
+	torneo, hayTorneo, cerrarRedis := construirTorneo(ctx, cfg, hub)
 	if cerrarRedis != nil {
 		defer cerrarRedis()
 	}
@@ -91,15 +98,14 @@ func main() {
 	mux := http.NewServeMux()
 	health.Register(mux, db)
 	ws.Register(mux, hub, autenticador, origenes.Permite)
-	pagos := registrarApuestas(mux, db, cfg, autenticador) // HU-06 (P1; la reemplaza HU2-09)
 	// HU2-14 lee la carrera del Ingestor en Mongo; HU2-09 usa la misma fuente
 	// para guardar la vuelta de cada apuesta (bets.lap).
 	fuenteCarrera := carrera.NuevaMongoFuente(db.DB)
 	// HU2-09: POST /internal/apuestas, la llama el Orquestador. Con Redis, las
 	// dinamicas de un inscrito van en fichas del torneo (almacen de HU2-11).
 	svcApostar := apostar.NuevoServicio(apostar.NuevoPagosHTTP(cfg.PagosBaseURL, cfg.TokenHaciaPagos), cfg.MaxApuestaIndividual)
-	if t, ok := liquidadorTorneo.(adaptadorTorneo); ok {
-		svcApostar.Fichas = fichasApuesta{almacen: t.almacen}
+	if hayTorneo {
+		svcApostar.Fichas = fichasApuesta{almacen: torneo.almacen}
 	}
 	svcApostar.Carrera = vueltaCarrera{fuente: fuenteCarrera}
 	apostar.Register(mux, svcApostar, cfg.TokenDesdeOrquestador)
@@ -111,20 +117,25 @@ func main() {
 		avisoWS{hub: hub},
 		5*time.Second,
 	)
-	if t, ok := liquidadorTorneo.(adaptadorTorneo); ok {
-		workerP2.Fichas = t
+	// HU2-11: fichas y puesto en vivo de un jugador, para la pagina del
+	// usuario que arma el Orquestador. Sin Redis la ruta responde 503.
+	var jugadoresTorneo torneos.Jugadores
+	if hayTorneo {
+		workerP2.Fichas = torneo
+		jugadoresTorneo = jugadorTorneo{almacen: torneo.almacen}
 		// HU2-13: reenvia ranking_torneo de los torneos activos cada 5 s, para
 		// quien recarga /carrera sin esperar al siguiente cambio de fichas.
-		go t.difusor.Run(ctx, fichas.ReenvioRanking)
+		go torneo.difusor.Run(ctx, fichas.ReenvioRanking)
 		// HU2-12: con la carrera finalizada y nada pendiente en Pagos, reparte
 		// el botin y limpia Redis. Sin Redis no hay torneo que cerrar.
 		go cierre.NuevoWorker(
-			cierreTorneo{adaptadorTorneo: t, pagos: fichas.NuevoPagosCierreHTTP(cfg.PagosBaseURL, cfg.TokenHaciaPagos)},
+			cierreTorneo{adaptadorTorneo: torneo, pagos: fichas.NuevoPagosCierreHTTP(cfg.PagosBaseURL, cfg.TokenHaciaPagos)},
 			cierre.NuevoPagosHTTP(cfg.PagosBaseURL, cfg.TokenHaciaPagos),
 			simulacionCarrera{fuente: fuenteCarrera},
 			5*time.Second,
 		).Run(ctx)
 	}
+	torneos.Register(mux, jugadoresTorneo, cfg.TokenDesdeOrquestador)
 	go workerP2.Run(ctx)
 	// HU2-08: el Gestor de mercados dinamicos lee la carrera que reproduce el
 	// Ingestor (solo lectura, RNF-18) y guarda los mercados en Pagos. Todo se
@@ -140,15 +151,6 @@ func main() {
 	// el Orquestador sirve al front sin esperar al reenvio del WebSocket.
 	dinamicas.Register(mux, workerDinamicas, cfg.TokenDesdeOrquestador)
 	go workerDinamicas.Run(ctx)
-	registrarMercados(ctx, mux, db, hub, cfg, autenticador) // HU-11
-	// HU-07: el worker liquida los mercados cerrados cuya observacion termino.
-	// HU2-11: si hay almacen de fichas, el worker tambien liquida las apuestas
-	// de torneo en fichas (Redis) y difunde el ranking.
-	worker := liquidacion.NuevoWorker(liquidacion.NuevoMongoStore(db.DB), pagos, hub)
-	if liquidadorTorneo != nil {
-		worker.ConLiquidadorTorneo(liquidadorTorneo)
-	}
-	go worker.Run(ctx)
 
 	// HU2-07: el Gestor de mercados estaticos lee las simulaciones del Ingestor
 	// (solo lectura, RNF-18), crea el evento y abre el mercado "ganador" en
@@ -156,8 +158,8 @@ func main() {
 	// del torneo (HU2-11); al terminar resuelve con el ganador real. event_id =
 	// _id de la simulacion (acordado con HU2-08).
 	var torneoEstaticas estaticas.Torneo
-	if t, ok := liquidadorTorneo.(adaptadorTorneo); ok {
-		torneoEstaticas = t.almacen
+	if hayTorneo {
+		torneoEstaticas = torneo.almacen
 	}
 	go estaticas.NuevoWorker(
 		estaticas.NuevoLectorMongo(db.DB),
@@ -206,52 +208,19 @@ func main() {
 	}
 }
 
-// registrarMercados arma HU-11 (POST /mercados solo admin, GET
-// /mercados/actual con cualquier sesion) y retoma los mercados que quedaron
-// abiertos o en observacion antes de que el motor empiece a atender.
-//
-// Este paquete es el unico que cierra mercados. La liquidacion (HU-07) no usa
-// el gancho svc.Liquidador: su worker (liquidacion.Worker) consulta MongoDB
-// por los mercados ya cerrados cuya observacion termino, lo que ademas le
-// permite reintentar si Pagos o MongoDB fallan.
-func registrarMercados(ctx context.Context, mux *http.ServeMux, db *mongodb.Conexion, hub *ws.Hub, cfg config.Config, a *auth.Autenticador) {
-	repo := mercados.NuevoRepoMongo(db.DB)
-	svc := mercados.NuevoServicio(repo, hub, cfg.VentanaApuestas, cfg.VentanaObservacion)
-
-	if err := svc.Iniciar(ctx); err != nil {
-		log.Fatal(err)
-	}
-	// Despues de Iniciar: los abiertos vencidos ya se cerraron. Si falla (p. ej.
-	// datos viejos con dos abiertos) el motor sigue; Abrir igual lo impide.
-	ctxIndices, cancel := context.WithTimeout(ctx, 10*time.Second)
-	defer cancel()
-	if err := repo.AsegurarIndices(ctxIndices); err != nil {
-		log.Printf("ATENCION: no se pudo crear el indice de mercado abierto unico: %v", err)
-	}
-
-	mercados.Register(mux, svc,
-		func(h http.Handler) http.Handler { return a.ExigirRol(auth.RolAdmin, h) },
-		a.ExigirSesion,
-		func(r *http.Request) (string, bool) {
-			s, ok := auth.SesionDe(r.Context())
-			return s.UserID, ok
-		},
-	)
-}
-
 // construirTorneo arma el almacen de fichas del torneo sobre Redis (HU2-11) y
-// el adaptador que el worker de liquidacion usa para pagar en fichas. Si no
-// hay REDIS_URL devuelve (nil, nil): el motor funciona sin torneo. El segundo
-// valor es una funcion para cerrar la conexion al apagar.
-func construirTorneo(ctx context.Context, cfg config.Config, hub *ws.Hub) (liquidacion.LiquidadorTorneo, func()) {
+// el adaptador que el worker de liquidacion (HU2-10) usa para pagar en
+// fichas. Sin REDIS_URL (o con Redis caido) devuelve ok=false: el motor
+// funciona sin torneo. El tercer valor cierra la conexion al apagar.
+func construirTorneo(ctx context.Context, cfg config.Config, hub *ws.Hub) (adaptadorTorneo, bool, func()) {
 	if cfg.RedisURL == "" {
 		log.Println("HU2-11: sin REDIS_URL, el torneo en fichas queda deshabilitado")
-		return nil, nil
+		return adaptadorTorneo{}, false, nil
 	}
 	opts, err := redis.ParseURL(cfg.RedisURL)
 	if err != nil {
 		log.Printf("HU2-11: REDIS_URL invalida, torneo deshabilitado: %v", err)
-		return nil, nil
+		return adaptadorTorneo{}, false, nil
 	}
 	rdb := redis.NewClient(opts)
 	ctxPing, cancel := context.WithTimeout(ctx, 5*time.Second)
@@ -259,7 +228,7 @@ func construirTorneo(ctx context.Context, cfg config.Config, hub *ws.Hub) (liqui
 	if err := rdb.Ping(ctxPing).Err(); err != nil {
 		log.Printf("HU2-11: Redis no responde, torneo deshabilitado: %v", err)
 		_ = rdb.Close()
-		return nil, nil
+		return adaptadorTorneo{}, false, nil
 	}
 	log.Println("HU2-11: conectado a Redis para fichas y ranking del torneo")
 
@@ -272,27 +241,15 @@ func construirTorneo(ctx context.Context, cfg config.Config, hub *ws.Hub) (liqui
 	})
 	// El botin de cada evento (events.pot) lo da Pagos; el difusor lo guarda.
 	difusor.Pagos = fichas.NuevoPagosBotinHTTP(cfg.PagosBaseURL, cfg.TokenHaciaPagos)
-	return adaptadorTorneo{almacen: almacen, difusor: difusor}, func() { _ = rdb.Close() }
+	return adaptadorTorneo{almacen: almacen, difusor: difusor}, true, func() { _ = rdb.Close() }
 }
 
-// adaptadorTorneo cumple liquidacion.LiquidadorTorneo traduciendo entre el
-// worker y el almacen de fichas (HU2-11). Vive en main porque conecta dos
-// paquetes que no deben conocerse entre si (fichas no importa liquidacion).
+// adaptadorTorneo cumple liquidar.Fichas traduciendo entre el worker de
+// HU2-10 y el almacen de fichas (HU2-11). Vive en main porque conecta dos
+// paquetes que no deben conocerse entre si (fichas no importa liquidar).
 type adaptadorTorneo struct {
 	almacen *fichas.Almacen
 	difusor *fichas.Difusor
-}
-
-func (a adaptadorTorneo) Liquidar(ctx context.Context, eventoID, apuestaID string, gano bool, multiplicador float64) (liquidacion.ResultadoTorneo, error) {
-	res, err := a.almacen.LiquidarYUbicar(ctx, eventoID, apuestaID, gano, multiplicador)
-	if err != nil {
-		return liquidacion.ResultadoTorneo{}, err
-	}
-	return liquidacion.ResultadoTorneo{
-		FichasGanadas: res.FichasGanadas,
-		FichasTotal:   res.FichasTotal,
-		Puesto:        res.Puesto,
-	}, nil
 }
 
 // LiquidarApuesta cumple liquidar.Fichas (HU2-10 con los mercados del P2).
@@ -447,21 +404,16 @@ func (f fichasApuesta) Reservar(ctx context.Context, eventoID string, r apostar.
 	}
 }
 
-// registrarApuestas arma HU-06 (POST /apuestas, solo jugadores). Devuelve el
-// cliente REST de Pagos para que el worker de liquidación (HU-07) lo reuse.
-func registrarApuestas(mux *http.ServeMux, db *mongodb.Conexion, cfg config.Config, a *auth.Autenticador) *apuestas.PagosHTTP {
-	pagos := apuestas.NuevoPagosHTTP(cfg.PagosBaseURL, cfg.TokenHaciaPagos)
-	svc := apuestas.NuevoServicio(
-		apuestas.NuevosMercadosMongo(db.DB),
-		pagos,
-		apuestas.NuevosContextosMongo(db.DB),
-	)
-	apuestas.Register(mux, svc,
-		func(h http.Handler) http.Handler { return a.ExigirRol(auth.RolJugador, h) },
-		func(r *http.Request) (string, bool) {
-			s, ok := auth.SesionDe(r.Context())
-			return s.UserID, ok
-		},
-	)
-	return pagos
+// jugadorTorneo cumple torneos.Jugadores sobre el almacen de fichas (HU2-11).
+// Vive en main por la misma razon que adaptadorTorneo.
+type jugadorTorneo struct {
+	almacen *fichas.Almacen
+}
+
+func (j jugadorTorneo) Jugador(ctx context.Context, eventoID, userID string) (torneos.Jugador, bool, error) {
+	e, puesto, ok, err := j.almacen.Jugador(ctx, eventoID, userID)
+	if err != nil || !ok {
+		return torneos.Jugador{}, false, err
+	}
+	return torneos.Jugador{Fichas: e.Fichas, Puesto: puesto, FichasApostadas: e.Apostado}, true, nil
 }
