@@ -98,7 +98,7 @@ El front llama a `/api/...` en su mismo origen. En Docker ese origen es el Gatew
 
 Como todo es del mismo origen, la cookie de sesión viaja sola, también al abrir el WebSocket. Pagos, Motor y los demás servicios no se publican al host.
 
-En desarrollo, el proxy de Vite (`vite.config.ts`) reenvía `/api` (con `ws: true`, así que también `/api/ws`) y `/health` al Gateway (`PROXY_GATEWAY`, por defecto `https://localhost`; el puerto 80 solo redirige a HTTPS). El certificado del Gateway lo firma la CA local de `scripts/generar-certs.sh`, que Node no conoce, por eso el proxy usa `secure: false`. Solo afecta al servidor de desarrollo.
+En desarrollo, el proxy de Vite (`vite.config.ts`) reenvía `/api` (con `ws: true`, así que también `/api/ws`) y `/health` al Gateway (`PROXY_GATEWAY`, por defecto `https://localhost`; el puerto 80 solo redirige a HTTPS). El certificado del Gateway lo firma la CA local de `scripts/generar-certs.sh`, que Node no conoce, por eso el proxy usa `secure: false`. Solo afecta al servidor de desarrollo. Para el WebSocket el proxy reescribe además el `Origin` (el de Vite es `http://localhost:5173`) al del Gateway, porque el Motor solo acepta su propio origen o los de `ALLOWED_ORIGINS`. Probado con el stack arriba: login, `/api/pagina-usuario`, `/health` y `/api/ws` funcionan por `http://localhost:5173`.
 
 ```ts
 // Las rutas son de ejemplo.

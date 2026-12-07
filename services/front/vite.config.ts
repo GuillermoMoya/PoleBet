@@ -21,7 +21,17 @@ export default defineConfig(({ isSsrBuild }) => {
       // Asi la cookie de sesion viaja sola, tambien al abrir el WebSocket
       // (ws: true en /api, que incluye /api/ws).
       proxy: {
-        "/api": { ...alGateway, ws: true },
+        "/api": {
+          ...alGateway,
+          ws: true,
+          // changeOrigin solo cambia Host. El Motor acepta el WebSocket si el
+          // Origin es el del propio sitio (o esta en ALLOWED_ORIGINS), y el de
+          // Vite es http://localhost:5173: se reescribe al del Gateway, como
+          // si la pagina se hubiera abierto alli.
+          configure: (proxy) => {
+            proxy.on("proxyReqWs", (peticion) => peticion.setHeader("origin", new URL(GATEWAY).origin));
+          },
+        },
         // Healthcheck del Gateway que consulta /estado.
         "/health": alGateway,
       },
