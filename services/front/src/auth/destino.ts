@@ -11,7 +11,7 @@ const INICIO: Record<Rol, string> = { player: "/carrera", admin: "/admin" };
 
 // Prefijos de ruta exclusivos de cada rol (mismo reparto que App.tsx).
 const SOLO_ADMIN = ["/admin"];
-const SOLO_JUGADOR = ["/carrera", "/billetera"];
+const SOLO_JUGADOR = ["/carrera", "/billetera", "/eventos"];
 
 function empiezaCon(ruta: string, prefijos: string[]): boolean {
   return prefijos.some((p) => ruta === p || ruta.startsWith(`${p}/`));

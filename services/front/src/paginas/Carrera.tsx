@@ -1,15 +1,12 @@
 // Pantalla /carrera: la carrera en vivo. Sigue el mockup "Carrera en vivo":
-// cabecera, posiciones a la izquierda (HU-05) y el mercado en el centro
-// (HU-11 con el formulario de HU-06) con el resultado de la apuesta (HU-08).
-// Arriba en el centro va el visor de pista (HU2-15): tocar un piloto en la
-// tabla lo sigue en el visor.
+// cabecera, posiciones a la izquierda (HU2-14) y en el centro el visor de
+// pista (HU2-15) con la apuesta en vivo debajo (HU2-08, que tambien muestra
+// su resultado, HU2-13). Tocar un piloto en la tabla lo sigue en el visor.
 
 import { useState } from "react";
 import { MOSTRAR_LATENCIA } from "../api/config";
 import { useWs } from "../api/WsContexto";
 import PanelDinamico from "../dinamicas/PanelDinamico";
-import MercadoJugador from "../mercados/MercadoJugador";
-import PanelResultado from "../mercados/PanelResultado";
 import AvisoConexion from "../posiciones/AvisoConexion";
 import PanelPosiciones from "../posiciones/PanelPosiciones";
 import { usePosiciones } from "../posiciones/usePosiciones";
@@ -63,14 +60,11 @@ export default function Carrera() {
           <PanelRanking />
         </aside>
 
-        {/* Columna central: visor de pista (HU2-15), apuesta dinamica (HU2-08),
-            mercado del P1 (HU-11, con el formulario de HU-06) y el resultado
-            de la apuesta (HU-08) */}
+        {/* Columna central: visor de pista (HU2-15) y apuesta dinamica
+            (HU2-08) con su resultado (HU2-13) */}
         <div className={estilos.centro}>
           <VisorPista seguido={seguido?.numero ?? null} />
           <PanelDinamico />
-          <MercadoJugador />
-          <PanelResultado />
         </div>
       </div>
     </>

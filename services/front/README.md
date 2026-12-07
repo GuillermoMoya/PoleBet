@@ -14,7 +14,7 @@ src/
   App.tsx                 # rutas
   estilos/tokens.css      # paleta, tipografía y medidas (variables CSS)
   estilos/base.css        # clases compartidas: .tarjeta, .boton, .etiqueta...
-  api/config.ts           # URLs base: /api (Gateway) y las del P1 (/api/pagos, /api/motor)
+  api/config.ts           # URL base /api (Gateway) y la del WebSocket
   api/http.ts             # wrapper de fetch (cookie, 401, 403, 429, errores)
   api/ws.ts               # cliente WebSocket con reconexión
   api/WsContexto.tsx      # una sola conexión para toda la app: useWs()
@@ -32,11 +32,10 @@ src/
   torneo/                 # HU2-11: ranking del torneo en /carrera
   visor/                  # HU2-15: tarjeta del visor de pista (<visor-pista>, Blazor) y "Siguiendo"
   ssr/                    # HU2-03: página del usuario y sus entradas de servidor y de hidratación
-  mercados/               # P1 heredado (HU-11): mercado manual del admin y su estado en /carrera
-  apuestas/               # P1 heredado (HU-06): apostar en el mercado manual (JavaScript)
+  reloj/                  # hora del servidor y formato de las cuentas regresivas
 ```
 
-`mercados/`, `apuestas/` y `paginas/Admin.tsx` son el flujo del mercado manual del P1. Siguen montados en `/carrera` y `/admin`, pero su continuidad está pendiente de decisión (`documentation/limpieza-prototipo-1.md`, §1 y §4). Su documentación está en `documentation/p1/`.
+El flujo del mercado manual del P1 (`mercados/`, `apuestas/` y la herramienta de `/admin`) se quitó: sus rutas (`/api/pagos`, `/api/motor`) ya no existen en el Gateway. Su documentación histórica está en `documentation/p1/`.
 
 ## Rutas
 
@@ -44,12 +43,12 @@ src/
 | --- | --- | --- | --- |
 | `/registro` | Registro | HU2-01 | todos |
 | `/login` | Inicio de sesión | HU2-02 | todos |
-| `/carrera` | Posiciones, visor, apuesta en vivo y ranking; también el mercado manual del P1 | HU2-14, HU2-15, HU2-08, HU2-11; P1: HU-06, HU-08, HU-11 | jugador |
+| `/carrera` | Posiciones, visor, apuesta en vivo con su resultado y ranking | HU2-14, HU2-15, HU2-08, HU2-13, HU2-11 | jugador |
 | `/eventos` | Calendario, mercados estáticos e inscripción al torneo | HU2-05, HU2-06, HU2-07, HU2-09 | jugador |
 | `/billetera` | Saldo y compra de tokens | HU-03, HU2-04 | jugador |
 | `/mi-pagina` | Página del usuario (SSR, la sirve el servidor Node, no React Router) | HU2-03 | jugador |
-| `/admin` | Abrir mercados manuales (P1 heredado, fuera del `Layout`) | HU-11, HU-12 | admin |
-| `/estado` | Diagnóstico de backends y WebSocket | HU-10 | todos |
+| `/admin` | Aviso: la administración se hace desde la CLI (`docker compose run --rm cli`, ver `services/cli/README.md`) | HU2-17 | admin |
+| `/estado` | Diagnóstico: `GET /health` del Gateway y estado del WebSocket | — | todos |
 
 Si agregas una pantalla nueva, créala en `src/paginas/`, regístrala en `App.tsx` y, si va en el menú, en `ENLACES` de `componentes/Layout.tsx`; el header y el estilo ya vienen del `Layout`.
 
@@ -60,10 +59,13 @@ La forma completa es con el sistema entero: `docker compose up --build` desde la
 Para desarrollar solo el front necesitas Node 20 o superior.
 
 ```bash
+docker compose up -d   # desde la raíz: el stack con el Gateway en https://localhost
 cd services/front
 npm install
-npm run dev        # http://localhost:5173
+npm run dev            # http://localhost:5173
 ```
+
+`npm run dev` necesita el stack levantado: el proxy de Vite reenvía `/api` (con el WebSocket) y `/health` al Gateway en `https://localhost` (ver «Cómo se conecta con los backends»).
 
 Sin Node instalado, lo mismo con Docker:
 
@@ -96,7 +98,7 @@ El front llama a `/api/...` en su mismo origen. En Docker ese origen es el Gatew
 
 Como todo es del mismo origen, la cookie de sesión viaja sola, también al abrir el WebSocket. Pagos, Motor y los demás servicios no se publican al host.
 
-En desarrollo, el proxy de Vite (`vite.config.ts`) reenvía `/api` al Gateway (`PROXY_GATEWAY`, por defecto `http://localhost:80`). Además tiene dos reglas del P1, `/api/pagos` → `localhost:8000` y `/api/motor` → `localhost:8080` quitando el prefijo, que hoy no llevan a ningún lado porque docker compose ya no publica esos puertos. Ver «Problemas abiertos».
+En desarrollo, el proxy de Vite (`vite.config.ts`) reenvía `/api` (con `ws: true`, así que también `/api/ws`) y `/health` al Gateway (`PROXY_GATEWAY`, por defecto `https://localhost`; el puerto 80 solo redirige a HTTPS). El certificado del Gateway lo firma la CA local de `scripts/generar-certs.sh`, que Node no conoce, por eso el proxy usa `secure: false`. Solo afecta al servidor de desarrollo.
 
 ```ts
 // Las rutas son de ejemplo.
@@ -116,12 +118,10 @@ Opcionales. Copia `.env.example` a `.env` dentro de `services/front/` para cambi
 | --- | --- | --- |
 | `VITE_SHOW_LATENCY` | `false` | `true` muestra la latencia en `/carrera` y los fps del visor |
 | `VITE_MOTOR_WS_URL` | mismo origen (`/api/ws`) | URL WebSocket del motor, sin `/ws` |
-| `VITE_PAGOS_URL` | `/api/pagos` | Base de `http(..."pagos"...)` (P1, solo `/estado`) |
-| `VITE_MOTOR_URL` | `/api/motor` | Base de `http(..."motor"...)` (P1: mercado manual, `/estado`) |
 
-Solo para el servidor de desarrollo: `PROXY_GATEWAY`, `PROXY_PAGOS` y `PROXY_MOTOR` cambian a dónde reenvía el proxy.
+Solo para el servidor de desarrollo: `PROXY_GATEWAY` cambia a dónde reenvía el proxy.
 
-Para el servidor Node (`npm start` y el contenedor): `PORT` (por defecto 3000) y `GATEWAY_URL`, la dirección del Gateway desde el servidor. En compose es `http://gateway:8080`, el puerto HTTP interno del Gateway.
+Para el servidor Node (`npm start` y el contenedor): `PORT` (por defecto 3000) y `GATEWAY_URL`, la dirección del Gateway desde el servidor (por defecto y en compose, `http://gateway:8080`, el puerto HTTP interno del Gateway).
 
 ## Sesión (HU2-02)
 
@@ -140,7 +140,7 @@ const { usuario, cargando, iniciarSesion, cerrarSesion } = useAuth();
 // usuario: { id, nombre, email, rol: "player" | "admin" } | null
 ```
 
-Para probar a mano, los jugadores se crean desde `/registro`. El admin lo crea Usuarios al arrancar con `ADMIN_EMAIL`, `ADMIN_PASSWORD` y `ADMIN_NAME` del `.env` de la raíz; al entrar con él, el front lo lleva a `/admin`.
+Para probar a mano, los jugadores se crean desde `/registro`. El admin lo crea Usuarios al arrancar con `ADMIN_EMAIL`, `ADMIN_PASSWORD` y `ADMIN_NAME` del `.env` de la raíz; al entrar con él, el front lo lleva a `/admin`, que solo indica que la administración se hace desde la CLI.
 
 ## WebSocket
 
@@ -149,7 +149,7 @@ Hay una sola conexión para toda la app. Se abre al iniciar sesión y, si se cae
 ```tsx
 const { estado, suscribir } = useWs(); // estado: conectando | abierta | reconectando | cerrada
 
-useEffect(() => suscribir<MiPayload>(TIPOS_WS.mercadoAbierto, (payload) => { /* ... */ }), [suscribir]);
+useEffect(() => suscribir<MiPayload>(TIPOS_WS.mercadoDinamico, (payload) => { /* ... */ }), [suscribir]);
 ```
 
 `suscribir` devuelve la función para desuscribirse, por eso se puede retornar directo desde el `useEffect`. Los mensajes llegan con el sobre del motor, `{ "type": "...", "payload": { ... } }`, y los tipos están en `TIPOS_WS` (`api/tipos.ts`), con los mismos nombres de `services/motor/internal/ws/mensajes.go`.
@@ -178,8 +178,9 @@ Formato de la foto (respuesta del `GET` y `payload` del mensaje; el tipo es `Fot
 ## Apuestas dinámicas (HU2-08)
 
 En `/carrera`, el panel «Apuesta en vivo» (`dinamicas/PanelDinamico.tsx`)
-escucha el mensaje `mercado_dinamico` del motor (`useMercadoDinamico`). Convive
-con el mercado manual del P1 (`mercado_abierto/cerrado/liquidado`), que no cambia.
+escucha el mensaje `mercado_dinamico` del motor (`useMercadoDinamico`). El
+resultado de la apuesta (`resultado_apuesta`, HU2-10/HU2-13, individual o torneo)
+se muestra en el mismo panel.
 
 - **Fases:** abierto (se apuesta), cerrado (observación) y resuelto
   (`winning_option`). El cierre de un mercado que no se vio abierto se ignora.
@@ -259,19 +260,6 @@ certificado de la CA local, así que `GATEWAY_URL=http://localhost` ya no sirve.
 
 El resto de rutas las sirve el mismo servidor desde `dist/`, con caída a
 `index.html` para React Router. `GET /health` es el healthcheck del contenedor.
-
-## Problemas abiertos
-
-- **`/api/pagos` y `/api/motor` (P1).** `api/config.ts` y `vite.config.ts` aún los usan para
-  `/estado` (`GET /health` de Pagos y del Motor) y para el mercado manual del P1
-  (`mercados/api.ts`: `GET /mercados/actual`, `POST /mercados`; `apuestas/api.js`).
-  En Docker el Gateway no tiene esas rutas: caen en `/api/` y van al Orquestador, que
-  no las expone. En desarrollo el proxy apunta a `localhost:8000` y `localhost:8080`,
-  que compose ya no publica. Queda atado a la decisión sobre el flujo P1
-  (`documentation/limpieza-prototipo-1.md`).
-- **Proxy de desarrollo hacia el Gateway.** `PROXY_GATEWAY` por defecto es
-  `http://localhost:80`, que ahora responde 301 a HTTPS. No está verificado que
-  `npm run dev` funcione contra el Gateway sin ajustar el proxy.
 
 ## Estilo
 

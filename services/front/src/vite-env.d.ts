@@ -2,8 +2,6 @@
 
 // Variables de entorno que lee el front (ver .env.example).
 interface ImportMetaEnv {
-  readonly VITE_PAGOS_URL?: string;
-  readonly VITE_MOTOR_URL?: string;
   readonly VITE_MOTOR_WS_URL?: string;
   readonly VITE_SHOW_LATENCY?: string;
 }

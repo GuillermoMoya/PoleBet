@@ -1,9 +1,9 @@
-// Pantalla /estado: diagnostico de la infraestructura. Verifica que el front
-// se comunica con los dos backends por REST y con el motor por WebSocket.
-// (Era la pantalla inicial del esqueleto; se conserva para la demo de HU-10.)
+// Pantalla /estado: diagnostico de lo que el navegador alcanza. Consulta el
+// GET /health del API Gateway (mismo origen, fuera de /api) y muestra el
+// estado del WebSocket del motor. Los demas servicios no se publican: el
+// navegador solo habla con el Gateway.
 
 import { useEffect, useState } from "react";
-import { http, type Servicio } from "../api/http";
 import { useWs } from "../api/WsContexto";
 
 interface Salud {
@@ -11,20 +11,23 @@ interface Salud {
   texto: string;
 }
 
-// Consulta GET /health del servicio y devuelve su respuesta como texto.
-function useSalud(servicio: Servicio): Salud {
+// Consulta GET /health del Gateway y devuelve su respuesta como texto. Va con
+// fetch directo y no con http.ts porque esa ruta no esta bajo /api.
+function useSaludGateway(): Salud {
   const [salud, setSalud] = useState<Salud>({ ok: false, texto: "cargando..." });
 
   useEffect(() => {
-    let vivo = true;
-    http
-      .get<unknown>(servicio, "/health")
-      .then((datos) => vivo && setSalud({ ok: true, texto: JSON.stringify(datos) }))
-      .catch((error: Error) => vivo && setSalud({ ok: false, texto: `error: ${error.message}` }));
-    return () => {
-      vivo = false;
-    };
-  }, [servicio]);
+    const control = new AbortController();
+    fetch("/health", { signal: control.signal })
+      .then(async (resp) => {
+        const texto = await resp.text();
+        setSalud({ ok: resp.ok, texto: resp.ok ? texto : `error: HTTP ${resp.status}` });
+      })
+      .catch((error: Error) => {
+        if (!control.signal.aborted) setSalud({ ok: false, texto: `error: ${error.message}` });
+      });
+    return () => control.abort();
+  }, []);
 
   return salud;
 }
@@ -42,15 +45,13 @@ function Tarjeta({ titulo, ok, texto }: { titulo: string; ok: boolean; texto: st
 }
 
 export default function Estado() {
-  const pagos = useSalud("pagos");
-  const motor = useSalud("motor");
+  const gateway = useSaludGateway();
   const { estado } = useWs();
 
   return (
     <>
       <h1 className="titulo-pagina">Estado del sistema</h1>
-      <Tarjeta titulo="Pagos y usuarios" ok={pagos.ok} texto={pagos.texto} />
-      <Tarjeta titulo="Motor de apuestas" ok={motor.ok} texto={motor.texto} />
+      <Tarjeta titulo="API Gateway" ok={gateway.ok} texto={gateway.texto} />
       {/* El WebSocket solo se abre con sesion: sin ella queda "cerrada". */}
       <Tarjeta titulo="WebSocket (motor)" ok={estado === "abierta"} texto={`conexión ${estado}`} />
     </>

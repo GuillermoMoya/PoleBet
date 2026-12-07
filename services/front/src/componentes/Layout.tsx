@@ -23,7 +23,7 @@ const ENLACES: Enlace[] = [
   { a: "/eventos", texto: "Calendario", roles: ["player"] },
   { a: "/billetera", texto: "Billetera", roles: ["player"] },
   { a: "/mi-pagina", texto: "Mi página", roles: ["player"], servidor: true },
-  { a: "/admin", texto: "Admin", roles: ["admin"] },
+  { a: "/admin", texto: "Administración", roles: ["admin"] },
 ];
 
 // Iniciales para el circulo del usuario: "Jugador Demo" -> "JD".

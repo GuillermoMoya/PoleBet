@@ -1,4 +1,4 @@
-// Wrapper de fetch para hablar con el API Gateway, Pagos y el motor.
+// Wrapper de fetch para hablar con el API Gateway (/api).
 //
 //   - Siempre envia la cookie de sesion (credentials: "include").
 //   - Antepone la URL base del servicio.
@@ -7,12 +7,13 @@
 //   - Ante un 401 avisa para limpiar la sesion; ante un 403 avisa para mostrar
 //     "acceso denegado". Quien reacciona es el AuthContext (configurarHttp).
 
-import { API_URL, MOTOR_URL, PAGOS_URL } from "./config";
+import { API_URL } from "./config";
 import type { ErrorApi } from "./tipos";
 
-export type Servicio = "api" | "pagos" | "motor";
+// Hoy todo pasa por el Gateway; el parametro queda por si se agrega otra base.
+export type Servicio = "api";
 
-const BASES: Record<Servicio, string> = { api: API_URL, pagos: PAGOS_URL, motor: MOTOR_URL };
+const BASES: Record<Servicio, string> = { api: API_URL };
 
 const MENSAJES = {
   red: "No se pudo conectar con el servidor. Intenta de nuevo.",
@@ -59,8 +60,8 @@ export interface OpcionesPeticion {
   fetchFn?: typeof fetch; // reemplaza a fetch en las pruebas
 }
 
-// Saca el mensaje de error del cuerpo. El motor responde { error } y FastAPI
-// responde { detail }.
+// Saca el mensaje de error del cuerpo. Los servicios en Go responden
+// { error } y FastAPI responde { detail }.
 function mensajeDelCuerpo(cuerpo: unknown): string | null {
   if (typeof cuerpo !== "object" || cuerpo === null) return null;
   const { error, detail } = cuerpo as { error?: unknown; detail?: unknown };

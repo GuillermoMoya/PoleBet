@@ -29,35 +29,35 @@ afterEach(() => configurarHttp({}));
 describe("pedir", () => {
   it("antepone la URL base del servicio y envia la cookie de sesion", async () => {
     const fetchFn = fetchQueResponde(200, { ok: true });
-    const datos = await http.get<{ ok: boolean }>("motor", "/posiciones", { fetchFn });
+    const datos = await http.get<{ ok: boolean }>("api", "/posiciones", { fetchFn });
 
     expect(datos).toEqual({ ok: true });
     expect(fetchFn).toHaveBeenCalledWith(
-      "/api/motor/posiciones",
+      "/api/posiciones",
       expect.objectContaining({ method: "GET", credentials: "include" }),
     );
   });
 
   it("envia el cuerpo como JSON en un POST", async () => {
     const fetchFn = fetchQueResponde(201, { id: 1 });
-    await http.post("pagos", "/compras", { monto: 5 }, { fetchFn });
+    await http.post("api", "/billetera/compras", { monto: 5 }, { fetchFn });
 
     const [url, init] = vi.mocked(fetchFn).mock.calls[0];
-    expect(url).toBe("/api/pagos/compras");
+    expect(url).toBe("/api/billetera/compras");
     expect(init?.method).toBe("POST");
     expect(init?.body).toBe(JSON.stringify({ monto: 5 }));
     expect((init?.headers as Record<string, string>)["Content-Type"]).toBe("application/json");
   });
 
   it("acepta una respuesta sin cuerpo (204)", async () => {
-    await expect(pedir("motor", "/algo", { fetchFn: fetchQueResponde(204) })).resolves.toBeNull();
+    await expect(pedir("api", "/algo", { fetchFn: fetchQueResponde(204) })).resolves.toBeNull();
   });
 
   it("ante un 401 limpia la sesion y lanza el error normalizado", async () => {
     const sesionVencida = vi.fn();
     configurarHttp({ sesionVencida });
 
-    const error = await errorDe(pedir("motor", "/posiciones", { fetchFn: fetchQueResponde(401, { error: "no autorizado" }) }));
+    const error = await errorDe(pedir("api", "/posiciones", { fetchFn: fetchQueResponde(401, { error: "no autorizado" }) }));
 
     expect(sesionVencida).toHaveBeenCalledTimes(1);
     expect(error).toBeInstanceOf(ErrorHttp);
@@ -70,23 +70,23 @@ describe("pedir", () => {
     const accesoDenegado = vi.fn();
     configurarHttp({ sesionVencida, accesoDenegado });
 
-    const error = await errorDe(pedir("motor", "/mercados", { fetchFn: fetchQueResponde(403, { error: "x" }) }));
+    const error = await errorDe(pedir("api", "/eventos", { fetchFn: fetchQueResponde(403, { error: "x" }) }));
 
     expect(error.status).toBe(403);
     expect(accesoDenegado).toHaveBeenCalledWith(error.message);
     expect(sesionVencida).not.toHaveBeenCalled();
   });
 
-  it("usa el mensaje del motor ({ error }) y el de FastAPI ({ detail })", async () => {
-    const delMotor = await errorDe(pedir("motor", "/apuestas", { fetchFn: fetchQueResponde(409, { error: "Mercado cerrado" }) }));
-    expect([delMotor.status, delMotor.message]).toEqual([409, "Mercado cerrado"]);
+  it("usa el mensaje de los servicios en Go ({ error }) y el de FastAPI ({ detail })", async () => {
+    const deGo = await errorDe(pedir("api", "/apuestas", { fetchFn: fetchQueResponde(409, { error: "Mercado cerrado" }) }));
+    expect([deGo.status, deGo.message]).toEqual([409, "Mercado cerrado"]);
 
-    const dePagos = await errorDe(pedir("pagos", "/compras", { fetchFn: fetchQueResponde(422, { detail: "Monto invalido" }) }));
+    const dePagos = await errorDe(pedir("api", "/billetera/compras", { fetchFn: fetchQueResponde(422, { detail: "Monto invalido" }) }));
     expect([dePagos.status, dePagos.message]).toEqual([422, "Monto invalido"]);
   });
 
   it("pone un mensaje generico si el error no trae uno legible", async () => {
-    const error = await errorDe(pedir("motor", "/x", { fetchFn: fetchQueResponde(500) }));
+    const error = await errorDe(pedir("api", "/x", { fetchFn: fetchQueResponde(500) }));
     expect(error.status).toBe(500);
     expect(error.message).toMatch(/inesperado/i);
   });
@@ -96,7 +96,7 @@ describe("pedir", () => {
       throw new TypeError("fallo de red");
     }) as unknown as typeof fetch;
 
-    const error = await errorDe(pedir("motor", "/posiciones", { fetchFn }));
+    const error = await errorDe(pedir("api", "/posiciones", { fetchFn }));
     expect(error.status).toBe(0);
     expect(error.message).toMatch(/conectar/i);
   });
