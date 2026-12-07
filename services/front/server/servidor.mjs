@@ -14,7 +14,9 @@
 //
 // Variables de entorno:
 //   PORT         puerto de escucha (3000, como en la vista de despliegue)
-//   GATEWAY_URL  donde esta el Gateway desde este contenedor (http://gateway:80)
+//   GATEWAY_URL  donde esta el Gateway desde este contenedor
+//                (http://gateway:8080, su servidor HTTP interno; el 80
+//                solo redirige a HTTPS)
 
 import { createReadStream } from "node:fs";
 import { readFile, stat } from "node:fs/promises";
@@ -25,7 +27,7 @@ import { fileURLToPath } from "node:url";
 const RAIZ = resolve(fileURLToPath(new URL("..", import.meta.url)));
 const DIST = join(RAIZ, "dist");
 const PORT = Number(process.env.PORT ?? 3000);
-const GATEWAY_URL = (process.env.GATEWAY_URL ?? "http://gateway:80").replace(/\/$/, "");
+const GATEWAY_URL = (process.env.GATEWAY_URL ?? "http://gateway:8080").replace(/\/$/, "");
 const TIMEOUT_MS = Number(process.env.SSR_TIMEOUT_MS ?? 8000);
 
 const { renderizarPagina, renderizarError } = await import(join(RAIZ, "dist-ssr", "entry-servidor.js"));
