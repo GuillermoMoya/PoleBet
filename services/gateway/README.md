@@ -10,15 +10,15 @@ Gateway). Es el único servicio con puertos publicados al host.
 | --- | --- | --- |
 | **443** | host | HTTPS (TLS, escenario 1). Toda la entrada real |
 | **80** | host | solo redirige a HTTPS (`301`) |
-| **8080** | interno (red `borde`) | HTTP sin TLS para el SSR del Front (`GATEWAY_URL=http://gateway:8080`) y el healthcheck. No se publica |
+| **8080** | interno (red `borde`) | HTTP sin TLS para el SSR del Front (`GATEWAY_URL=http://gateway:8080`) y el healthcheck. Sin `/api/admin/`. No se publica |
 
 ## Archivos (T3-01: uno por responsabilidad)
 
 | Archivo | Va a | Contenido | Escenario |
 | --- | --- | --- | --- |
 | `nginx.conf` | `conf.d/default.conf` (nivel http) | servers, puertos y TLS | 1 (Juan Diego) |
-| `rutas.conf` | `polebet/` (dentro del server 443/8080) | rutas de los jugadores | compartido |
-| `admin.conf` | `polebet/` (dentro del server 443/8080) | `/api/admin/` → Admin | 2 (Daniel) |
+| `rutas.conf` | `polebet/` (dentro de los servers 443 y 8080) | rutas de los jugadores | compartido |
+| `admin.conf` | `polebet/` (solo dentro del server 443) | `/api/admin/` → Admin | 2 (Daniel) |
 | `endurecimiento.conf` | `conf.d/` (nivel http) | `server_tokens off` (no revelar la versión) | 2 (Daniel) |
 | `limites-zonas.conf` | `conf.d/` (nivel http) | zonas de `limit_req` / `limit_conn` | 5 (Michael) |
 
@@ -59,7 +59,7 @@ valida el token contra Usuarios en cada petición. Ver
 
 ## Límites por IP (escenario 5)
 
-Zonas en `limites-zonas.conf`, aplicadas en `rutas.conf`. Al pasar el límite
+Zonas en `limites-zonas.conf`, aplicadas en `rutas.conf` y `admin.conf`. Al pasar el límite
 responde `429` (no el `503` por defecto) y lo deja en el log como `warn`.
 
 | Ruta | Límite |
@@ -67,8 +67,10 @@ responde `429` (no el `503` por defecto) y lo deja en el log como `warn`.
 | `/api/auth/` | `login_req`: 10 peticiones/s, `burst=20 nodelay`; `login_conn`: 20 conexiones abiertas |
 | `/api/` | `api_req`: 50 peticiones/s, `burst=100 nodelay` |
 | `/api/ws` | `ws_conn`: 50 conexiones abiertas |
+| `/api/admin/login` | La misma zona que `/api/auth/` (`login_req` y `login_conn`): una IP no suma más intentos repartiéndolos entre los dos logins |
+| `/api/admin/` (resto) | `api_req`, igual que `/api/` |
 
-`/api/registro`, `/api/admin/` y `/` no tienen límite. Aparte, Usuarios bloquea
+`/api/registro` y `/` no tienen límite. Aparte, Usuarios bloquea
 la cuenta tras varios fallos seguidos de contraseña (ver
 `services/usuarios/README.md`). Mediciones antes/después en `resultados/`
 (`PoleBet_Escenario5_Analisis_Metricas.pdf`).
@@ -102,11 +104,3 @@ docker compose exec gateway ls /etc/nginx/certs
 firmada con Ed25519, 60 s) además de `X-User-Id` y `X-User-Rol` (el rol sale de la
 base, no del token), o `401`. El Gateway reenvía solo `X-User-Token`. El mock de `/_auth` que trae
 `rutas.conf` comentado ya no hace falta.
-
-## Pendiente
-
-- El server del 8080 incluye `admin.conf`, así que `/api/admin/` también
-  responde por HTTP dentro de la red `borde`. Habría que sacarlo de ese server
-  (`nginx.conf`, escenario 1).
-- `/api/admin/login` no tiene `limit_req` (el comentario de `admin.conf` lo deja
-  para el escenario 5, que solo limitó `/api/auth/`, `/api/` y `/api/ws`).
