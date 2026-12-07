@@ -18,6 +18,12 @@ borra, qué se archiva como referencia y qué se renombra.
   §4, §7), se unificó la barra de Mi página (§1.1) y se corrigieron los
   problemas de código de §8 (tabla con el commit de cada uno).
 
+**Decisión (§1.2):** el equipo acordó retirar el mercado manual del P1, incluida
+la herramienta de `/admin` del front, durante la revisión del PR #61. Motivos: sus
+rutas ya daban 404 detrás del Gateway, el P2 apuesta con los mercados estáticos
+(HU2-07) y dinámicos (HU2-08), y la administración se hace con la CLI. Los
+commits del retiro son `21f6a56` (Motor) y `a90dbf1` (Front).
+
 Las secciones 1 a 7 se dejan como estaban para conservar el razonamiento de la
 decisión.
 
@@ -188,6 +194,7 @@ del P2 y se queda; confirma la convivencia P1/P2.)
 
 1. **Decisión de producto (bloqueante del resto):** ¿se retira el flujo del
    mercado manual del admin (HU-11)? De eso dependen §1.2, §3.1, §4 y §7.
+   **Resuelto: sí se retira** (ver «Estado» al inicio).
 2. **Borrados seguros ya (sin discusión):** scripts de dev obsoletos
    (`mock-ws.mjs`, `dev-jwt.mjs` + sus scripts en `package.json`).
 3. **Archivar docs del P1:** mover `documentation/{hu-04, hu-07, HU-11, HU-12}.md`,
