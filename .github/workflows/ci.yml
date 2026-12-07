@@ -26,6 +26,10 @@ jobs:
       admin: ${{ steps.filtro.outputs.admin }}
       cli: ${{ steps.filtro.outputs.cli }}
       visor: ${{ steps.filtro.outputs.visor }}
+      usuarios: ${{ steps.filtro.outputs.usuarios }}
+      orquestador: ${{ steps.filtro.outputs.orquestador }}
+      ingestor: ${{ steps.filtro.outputs.ingestor }}
+      gateway: ${{ steps.filtro.outputs.gateway }}
     steps:
       - uses: actions/checkout@v4
       - uses: dorny/paths-filter@v3
@@ -49,6 +53,18 @@ jobs:
               - '.github/workflows/ci.yml'
             visor:
               - 'services/visor/**'
+              - '.github/workflows/ci.yml'
+            usuarios:
+              - 'services/usuarios/**'
+              - '.github/workflows/ci.yml'
+            orquestador:
+              - 'services/orquestador/**'
+              - '.github/workflows/ci.yml'
+            ingestor:
+              - 'services/ingestor/**'
+              - '.github/workflows/ci.yml'
+            gateway:
+              - 'services/gateway/**'
               - '.github/workflows/ci.yml'
 
   # ---------------------------------------------------------------------------
@@ -108,6 +124,104 @@ jobs:
           cache-dependency-path: services/pagos/requirements-dev.txt
       - run: pip install -r requirements-dev.txt
       - run: pytest -v
+
+  # ---------------------------------------------------------------------------
+  # Usuarios (FastAPI): pytest contra un PostgreSQL de servicio. Sin la base,
+  # las pruebas se saltan; aquí siempre la hay, así que corren todas
+  # (incluidas la de concurrencia del bloqueo de login y la de init_db).
+  # ---------------------------------------------------------------------------
+  usuarios:
+    needs: cambios
+    if: needs.cambios.outputs.usuarios == 'true'
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: services/usuarios
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_USER: arqui
+          POSTGRES_PASSWORD: arqui_pass
+          POSTGRES_DB: usuarios_db
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U arqui"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      DATABASE_URL: postgresql+psycopg://arqui:arqui_pass@localhost:5432/usuarios_db
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          cache: pip
+          cache-dependency-path: services/usuarios/requirements-dev.txt
+      - run: pip install -r requirements-dev.txt
+      # -rs lista las saltadas; si alguna se salta (p. ej. sin base) falla el job.
+      # shell: bash activa pipefail, así un fallo de pytest no lo tapa el tee.
+      - shell: bash
+        run: pytest -v -rs | tee salida.txt && ! grep -q "SKIPPED" salida.txt
+
+  # ---------------------------------------------------------------------------
+  # Orquestador e Ingestor (Go): go vet, build y tests, como el Motor.
+  # ---------------------------------------------------------------------------
+  orquestador:
+    needs: cambios
+    if: needs.cambios.outputs.orquestador == 'true'
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: services/orquestador
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.25'
+          cache-dependency-path: services/orquestador/go.sum
+      - run: go vet ./...
+      - run: go build ./...
+      - run: go test ./... -race -count=1
+
+  ingestor:
+    needs: cambios
+    if: needs.cambios.outputs.ingestor == 'true'
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: services/ingestor
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.25'
+          cache-dependency-path: services/ingestor/go.sum
+      - run: go vet ./...
+      - run: go build -o /dev/null ./...
+      - run: go test ./... -race -count=1
+
+  # ---------------------------------------------------------------------------
+  # Gateway (Nginx): construye la imagen y valida la configuración con
+  # `nginx -t`, usando un certificado temporal (los reales no van al repo).
+  # ---------------------------------------------------------------------------
+  gateway:
+    needs: cambios
+    if: needs.cambios.outputs.gateway == 'true'
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: services/gateway
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker build -t polebet-gateway .
+      - run: |
+          mkdir -p "$RUNNER_TEMP/certs"
+          openssl req -x509 -newkey rsa:2048 -nodes -days 1 -subj /CN=localhost \
+            -keyout "$RUNNER_TEMP/certs/polebet.key" -out "$RUNNER_TEMP/certs/polebet.crt"
+          docker run --rm -v "$RUNNER_TEMP/certs":/etc/nginx/certs:ro polebet-gateway nginx -t
 
   # ---------------------------------------------------------------------------
   # Admin (FastAPI): pytest con Usuarios y el Broker falsos (sin servicios).
