@@ -46,7 +46,10 @@ Usuarios no está publicado al host, así que solo el Gateway la alcanza.
   `/auth/login` responde 429 con `Retry-After`, aunque la contraseña sea
   correcta. Un login correcto pone el contador en 0. Se cuenta por cuenta, no por
   IP; un correo inexistente no se bloquea. Columnas `failed_login_attempts` y
-  `locked_until` de `users`; constantes en `app/services/auth.py`.
+  `locked_until` de `users`; constantes en `app/services/auth.py`. El login toma
+  la fila con `SELECT ... FOR UPDATE`, así que los intentos simultáneos a la
+  misma cuenta se atienden de a uno y una ráfaga en paralelo no se salta el
+  bloqueo.
 - **Contraseñas en bcrypt**, nunca en texto plano (RNF-06).
 - **Correo case-insensitive:** se guarda en minúsculas (`normalizar_email`).
 - **Cookie `Secure`:** en el compose `SESSION_COOKIE_SECURE=true`, porque el
@@ -85,10 +88,11 @@ La llave privada llega al contenedor como secret de Compose
 (`/run/secrets/identidad_llave_privada`); la pública la montan el Orquestador y
 el Motor. Sin la llave privada Usuarios no arranca.
 
-`create_all` solo crea tablas que faltan: no agrega columnas a una tabla `users`
-que ya existía. Una base creada antes del bloqueo progresivo no tiene
-`failed_login_attempts` ni `locked_until` y Usuarios no arranca (`UndefinedColumn` al crear el admin inicial); hay que recrear el
-volumen `pg_usuarios_data` o agregar las columnas a mano.
+Al arrancar, `init_db` (`app/db.py`) crea las tablas que faltan con
+`create_all` y agrega las columnas listadas en `COLUMNAS_AGREGADAS` con
+`ADD COLUMN IF NOT EXISTS`, porque `create_all` no altera tablas existentes. Así
+una base creada antes del bloqueo progresivo se completa sola. Al agregar una
+columna a un modelo existente, súmala a esa lista.
 
 ## Pruebas
 

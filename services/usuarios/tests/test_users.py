@@ -32,7 +32,11 @@ def test_health_y_tabla_users_sin_saldo(client):
     assert r.json() == {"service": "usuarios", "status": "ok", "postgres": True}
 
     columnas = {c["name"] for c in inspect(engine).get_columns("users")}
-    assert columnas == {"id", "email", "name", "password_hash", "role", "created_at"}
+    assert columnas == {
+        "id", "email", "name", "password_hash", "role", "created_at",
+        "failed_login_attempts", "locked_until",  # bloqueo progresivo del login
+    }
+    assert not {"balance", "points"} & columnas  # el saldo vive en Pagos
 
 
 @requires_db

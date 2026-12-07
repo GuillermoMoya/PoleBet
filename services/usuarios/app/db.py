@@ -50,8 +50,22 @@ def wait_for_db(retries: int | None = None, delay: float | None = None) -> None:
     raise RuntimeError("No fue posible conectarse a PostgreSQL")
 
 
+# Columnas agregadas despues de que la tabla ya existia en bases desplegadas.
+# create_all no altera tablas existentes, asi que init_db las agrega si faltan
+# (ADD COLUMN IF NOT EXISTS es idempotente). Al agregar una columna nueva a un
+# modelo existente, sumarla aqui con la misma definicion del modelo.
+COLUMNAS_AGREGADAS = (
+    # Bloqueo progresivo del login (Restrict login, BASS 11.2).
+    ("users", "failed_login_attempts", "INTEGER NOT NULL DEFAULT 0"),
+    ("users", "locked_until", "TIMESTAMP WITH TIME ZONE"),
+)
+
+
 def init_db() -> None:
-    """Crea las tablas que falten (create_all no modifica tablas existentes)."""
+    """Crea las tablas que falten y agrega a las existentes las columnas nuevas."""
     from app import models  # noqa: F401  (registra los modelos en Base.metadata)
 
     Base.metadata.create_all(bind=engine)
+    with engine.begin() as conn:
+        for tabla, columna, definicion in COLUMNAS_AGREGADAS:
+            conn.execute(text(f"ALTER TABLE {tabla} ADD COLUMN IF NOT EXISTS {columna} {definicion}"))

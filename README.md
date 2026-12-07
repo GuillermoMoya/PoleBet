@@ -87,11 +87,6 @@ Si tu `.env` es anterior al escenario 4 y todavía tiene `INTERNAL_API_TOKEN`,
 corre `scripts/generar-tokens-servicio.sh`: agrega los tokens que faltan (sin
 ellos el Orquestador, el Motor, Usuarios y Pagos no arrancan).
 
-Si tu volumen de PostgreSQL Usuarios es anterior al escenario 5, recréalo
-(`docker compose down -v`); si no, Usuarios no arranca. Crea las tablas con `create_all`, que no
-agrega a una tabla `users` existente las columnas del bloqueo de login
-(`failed_login_attempts`, `locked_until`).
-
 El Gateway solo atiende HTTPS (escenario 1). Sus certificados no se suben al
 repo: `scripts/generar-certs.sh` crea en `services/gateway/certs/` una CA local
 (`ca.crt`) y el certificado del Gateway firmado por ella, válido para
