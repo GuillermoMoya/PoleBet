@@ -2,39 +2,12 @@
 // usuario) y debajo el contenido de la ruta actual.
 
 import { Link, NavLink, Outlet, useNavigate } from "react-router-dom";
-import { useAuth, type Rol } from "../auth/AuthContext";
+import { useAuth } from "../auth/AuthContext";
 import { useBilletera } from "../billetera/BilleteraContexto";
 import estilos from "./Layout.module.css";
+import { enlacesPara, iniciales } from "./navegacion";
 
 const numero = new Intl.NumberFormat("es-CO");
-
-interface Enlace {
-  a: string;
-  texto: string;
-  roles: Rol[]; // roles que ven el enlace
-  // true = la pagina la arma el servidor (SSR, HU2-03): se abre con
-  // navegacion completa para que la pida al servidor Node, no a React Router.
-  servidor?: boolean;
-}
-
-// Enlaces del menu. Cada HU que agregue una pantalla la registra aqui.
-const ENLACES: Enlace[] = [
-  { a: "/carrera", texto: "En vivo", roles: ["player"] },
-  { a: "/eventos", texto: "Calendario", roles: ["player"] },
-  { a: "/billetera", texto: "Billetera", roles: ["player"] },
-  { a: "/mi-pagina", texto: "Mi página", roles: ["player"], servidor: true },
-  { a: "/admin", texto: "Administración", roles: ["admin"] },
-];
-
-// Iniciales para el circulo del usuario: "Jugador Demo" -> "JD".
-function iniciales(nombre: string): string {
-  return nombre
-    .split(/\s+/)
-    .filter(Boolean)
-    .slice(0, 2)
-    .map((parte) => parte[0].toUpperCase())
-    .join("");
-}
 
 export default function Layout() {
   const { usuario, cerrarSesion, avisoAcceso, descartarAviso } = useAuth();
@@ -46,7 +19,7 @@ export default function Layout() {
     await cerrarSesion();
     navegar("/login", { replace: true });
   }
-  const enlaces = usuario ? ENLACES.filter((e) => e.roles.includes(usuario.rol)) : [];
+  const enlaces = usuario ? enlacesPara(usuario.rol) : [];
 
   return (
     <div className={estilos.app}>
