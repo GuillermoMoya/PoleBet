@@ -95,13 +95,12 @@ responder. Un JSON inválido o una `action` que no corresponde a la cola respond
   hay una `programada` o `en_curso` (RF-22).
 - Cada segundo, el monitor pasa la siguiente simulación vencida de `programada` a
   `en_curso` con `iniciada_en` en una sola operación (`FindOneAndUpdate`).
-- **Reloj**: `t = t_inicio_ms + (ahora − iniciada_en)`. Cada 200 ms se marca
-  `emitido_en` y `simulacion_id` en los eventos con `t_carrera_ms` en `(t_anterior, t]`
-  (el primer tick emite todo lo previo a la largada). Sin offsets aleatorios: la misma
-  carrera con el mismo `t_inicio_ms` da la misma secuencia (RNF-20).
+- **Reloj**: `t = t_inicio_ms + (ahora − iniciada_en)`, avanza cada 200 ms. Los
+  `eventos_carrera` no se modifican: el Motor lee los que tienen `t_carrera_ms ≤ t`. Sin
+  offsets aleatorios: la misma carrera con el mismo `t_inicio_ms` da la misma secuencia (RNF-20).
 - Cada segundo se actualizan en la simulación `t_carrera_ms`, `vuelta_actual` (la vuelta
-  más alta empezada, la del líder), `total_vueltas` y `latido_en`, y `latido_en` en
-  `reproducciones` (la leen los workers del P1 que siguen en el Motor).
+  más alta empezada, la del líder), `total_vueltas` y `latido_en`. Es lo único que escribe
+  la reproducción y lo leen los workers del Motor.
 - Al pasar el último dato: `finalizada` con `terminada_en`. Si el Ingestor se detiene o
   se reinicia con una en curso, queda `fallida` con `motivo_fallo` (RNF-16); si Mongo
   falla más de 30 s seguidos, también.
