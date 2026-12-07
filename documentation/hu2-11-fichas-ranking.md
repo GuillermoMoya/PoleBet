@@ -142,18 +142,19 @@ En `services/motor/internal/fichas`:
 | `Almacen.InicializarTorneo(evento, jugadores, fichasIniciales)` | largada (HU2-06/07) | da fichas iniciales a cada inscrito; idempotente |
 | `Almacen.ReservarApuesta(evento, Reserva)` | apostar torneo (HU2-09) | descuenta fichas; rechaza sin saldo o con contenido distinto |
 | `Almacen.Liquidar(evento, apuesta, ganó)` | worker de liquidación | acredita `monto × multiplicador` (el de la reserva) si ganó; idempotente |
-| `Almacen.LiquidarYUbicar(…)` | workers de liquidación (vía adaptador) | lo anterior + fichas totales y puesto, para `resultado_apuesta` |
+| `Almacen.LiquidarYUbicar(…)` | worker de HU2-10 (vía adaptador) | lo anterior + fichas totales y puesto, para `resultado_apuesta` |
 | `Almacen.Estados(evento)` | apostar torneo (HU2-09) | fichas y apostado de cada inscrito |
+| `Almacen.Jugador(evento, usuario)` | `GET /internal/torneos/{evento_id}/jugadores/{user_id}` (página del usuario, HU2-03) | fichas, apostado y puesto de un inscrito, sin inscribir a nadie |
 | `Almacen.EventosActivos()` | cierre (HU2-12) y reenvío del ranking | eventos con torneo en Redis |
 | `Almacen.CerrarTorneo(evento, pagos)` | cierre (HU2-12) | envía las fichas finales a Pagos y, si confirma, limpia Redis |
 | `Almacen.Limpiar(evento)` | `CerrarTorneo` | borra todas las claves del evento |
-| `Difusor.Difundir(evento)` | workers y cierre | arma y difunde el ranking por WebSocket (el `botin` lo pide a Pagos, `GET /internal/events/{id}`) |
+| `Difusor.Difundir(evento)` | worker de HU2-10 y cierre | arma y difunde el ranking por WebSocket (el `botin` lo pide a Pagos, `GET /internal/events/{id}`) |
 | `Difusor.Run(ctx, ReenvioRanking)` | `main.go` (HU2-13) | reenvía el ranking de cada torneo activo cada 5 s |
 
-Los workers usan interfaces que el adaptador de `main.go` cumple con el `Almacen`:
-`liquidar.Fichas` (HU2-10) y `liquidacion.LiquidadorTorneo` (P1). Así `fichas` no
-importa a ninguno de los dos (sin ciclo) y el torneo es **opcional**: sin Redis el
-motor funciona igual.
+Los consumidores usan interfaces que los adaptadores de `main.go` cumplen con el
+`Almacen`: `liquidar.Fichas` (HU2-10), `apostar.Fichas` (HU2-09) y
+`torneos.Jugadores`. Así `fichas` no importa a ninguno (sin ciclos) y el torneo es
+**opcional**: sin Redis el motor funciona igual.
 
 ## Contrato WebSocket
 
@@ -161,9 +162,7 @@ motor funciona igual.
   Motor y en `services/front/src/api/tipos.ts` (`RankingTorneo`).
 - `resultado_apuesta` de torneo (worker de HU2-10) lleva `modo: "torneo"`,
   `fichas_ganadas`, `fichas_perdidas`, `fichas_total` y `puesto` en lugar de
-  tokens. En el worker del P1 (HU-08), los campos de torneo (`modo`,
-  `fichas_ganadas`, `fichas_total`, `puesto`) son opcionales y en individual no
-  aparecen.
+  tokens. En individual esos campos no aparecen.
 
 ## Decisiones
 
@@ -173,19 +172,13 @@ motor funciona igual.
 2. **Recalcular en vez de sumar.** Es la forma de cumplir RNF-12 sin
    transacciones distribuidas: escribir el resultado por apuesta (idempotente) y
    derivar el total. Sobrevive a reintentos y reinicios.
-3. **Modo en el contexto de la apuesta (cambio aditivo).** El contexto en
-   MongoDB gana `modo`, `multiplicador` y `evento_id`, opcionales y con valor
-   por defecto individual. Un contexto viejo se sigue liquidando como antes.
-   Esto toca código que también usa HU2-06/09 (Michael); se hizo aditivo a
-   propósito para que un merge no entre en conflicto. Si Michael guarda el modo
-   con otro nombre, se ajusta solo el decodificador de `liquidacion/mongo.go`.
-4. **Liquidador de torneo opcional en el worker.** Se inyecta con
-   `Worker.ConLiquidadorTorneo` después de `NuevoWorker`; sin él, el worker se
-   comporta como hoy. El cambio en `liquidacion.go` es mínimo y localizado para
-   no chocar con el trabajo de otros en ese archivo.
-5. **Puntos = 0 al liquidar torneo en MongoDB.** El contexto se marca liquidado
-   para no reprocesarlo, pero el torneo no usa puntos; el valor real vive en
-   Redis. La validación de coherencia de puntos de HU-07 se omite para torneo.
+3. **Historia.** La primera versión de esta HU también agregó una rama de torneo
+   al worker de liquidación del P1 (`internal/liquidacion`: `modo`,
+   `multiplicador` y `evento_id` en `apuestas_contexto` y
+   `Worker.ConLiquidadorTorneo`). Ningún flujo del P2 llegó a escribir esos
+   campos, así que la rama nunca corrió, y se retiró con el mercado manual del
+   P1 (ver [`limpieza-prototipo-1.md`](limpieza-prototipo-1.md)). Las apuestas de
+   torneo las liquida el worker de HU2-10.
 
 ## Manejo de errores e idempotencia
 
