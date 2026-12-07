@@ -14,8 +14,9 @@ por la red interna, igual que el Gateway.
     base de Usuarios, no del token: un admin degradado pierde el acceso en su
     siguiente petición.
 
-Errores: 401 sin token o con sesión vencida, 403 con rol jugador, 503 si
-Usuarios no responde y 502 si responde algo inesperado.
+Errores: 401 sin token o con sesión vencida, 403 con rol jugador, 429 si
+Usuarios bloqueó la cuenta por intentos fallidos (con su `Retry-After`), 503
+si Usuarios no responde y 502 si responde algo inesperado.
 """
 import logging
 import os
@@ -40,6 +41,7 @@ MENSAJE_SIN_SESION = "Inicia sesión como administrador"
 MENSAJE_SESION_INVALIDA = "La sesión no es válida o ya venció"
 MENSAJE_SOLO_ADMIN = "Solo los administradores pueden usar la CLI"
 MENSAJE_USUARIOS_CAIDO = "Usuarios no disponible"
+MENSAJE_BLOQUEADA = "Cuenta bloqueada temporalmente por intentos fallidos"
 
 # Un JWT solo usa base64url y puntos. Cualquier otra cosa se rechaza antes de
 # armar la cookie, para que el token no pueda inyectar otros valores en ella.
@@ -84,12 +86,26 @@ def _llamar(peticion, *args, **kwargs) -> httpx.Response:
         raise HTTPException(status_code=503, detail=MENSAJE_USUARIOS_CAIDO)
 
 
+def _detalle(resp: httpx.Response, por_defecto: str) -> str:
+    """El `detail` de un error de Usuarios, o `por_defecto` si no viene."""
+    try:
+        detalle = resp.json().get("detail")
+    except (ValueError, AttributeError):
+        return por_defecto
+    return detalle if isinstance(detalle, str) and detalle else por_defecto
+
+
 def iniciar_sesion(cliente: httpx.Client, datos: LoginRequest) -> dict[str, Any]:
     """Valida las credenciales en Usuarios y devuelve {token, usuario} solo si es admin."""
     resp = _llamar(cliente.post, "/auth/login", json={"email": datos.email, "password": datos.password})
     if resp.status_code == 401:
         # Mismo mensaje genérico de Usuarios: no revela si el correo existe.
         raise HTTPException(status_code=401, detail=MENSAJE_CREDENCIALES)
+    if resp.status_code == 429:
+        # Cuenta bloqueada (escenario 5): se reenvía tal cual, con el mensaje
+        # y el Retry-After de Usuarios, para que la CLI sepa cuánto esperar.
+        cabeceras = {"Retry-After": resp.headers["Retry-After"]} if "Retry-After" in resp.headers else None
+        raise HTTPException(status_code=429, detail=_detalle(resp, MENSAJE_BLOQUEADA), headers=cabeceras)
     if resp.status_code != 200:
         log.warning("login: Usuarios respondió %s", resp.status_code)
         raise HTTPException(status_code=502, detail=f"Error en Usuarios ({resp.status_code})")

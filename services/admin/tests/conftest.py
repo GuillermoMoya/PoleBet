@@ -40,6 +40,7 @@ class UsuariosFalso:
 
     def __init__(self):
         self.caido = False
+        self.bloqueada_por: int | None = None  # segundos de bloqueo (escenario 5)
         self.llamadas: list[str] = []
 
     def manejar(self, peticion: httpx.Request) -> httpx.Response:
@@ -54,7 +55,13 @@ class UsuariosFalso:
         return httpx.Response(404)
 
     def _login(self, datos: dict) -> httpx.Response:
-        """200 con el usuario y la cookie de sesión, o 401 con el mensaje genérico."""
+        """200 con el usuario y la cookie de sesión, 401 con el mensaje genérico o 429 si está bloqueada."""
+        if self.bloqueada_por is not None:
+            return httpx.Response(
+                429,
+                json={"detail": f"Demasiados intentos fallidos. Intenta de nuevo en {self.bloqueada_por} segundos"},
+                headers={"Retry-After": str(self.bloqueada_por)},
+            )
         cuenta = CUENTAS.get(datos.get("email"))
         if cuenta is None or cuenta[0] != datos.get("password"):
             return httpx.Response(401, json={"detail": "Correo o contraseña incorrectos"})

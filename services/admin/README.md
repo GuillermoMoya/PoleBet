@@ -34,6 +34,7 @@ pregunta a Usuarios por la red interna (`app/sesion.py`).
 | Sin `Authorization`, token mal formado o sesión vencida | **401** (la CLI vuelve a pedir credenciales) |
 | Credenciales incorrectas en `/login` | **401** «Correo o contraseña incorrectos» |
 | Rol `player` | **403** «Solo los administradores pueden usar la CLI» |
+| Cuenta bloqueada por intentos fallidos en `/login` (escenario 5) | **429** con el mensaje y el `Retry-After` de Usuarios |
 | Usuarios no responde | **503** |
 | Usuarios responde algo inesperado | **502** |
 
@@ -47,7 +48,7 @@ Todas menos `/health` y `/login` exigen `Authorization: Bearer <token>` de un ad
 | Ruta | Cola | Respuestas |
 | --- | --- | --- |
 | `GET /health` | — | 200 `{estado, servicio}` |
-| `POST /login` | — (Usuarios por REST) | 200 `{status, token, usuario}`, 401, 403, 502 o 503 (ver arriba) |
+| `POST /login` | — (Usuarios por REST) | 200 `{status, token, usuario}`, 401, 403, 429, 502 o 503 (ver arriba). El Gateway también puede responder 429 si la IP pasa el límite |
 | `GET /carreras` | `ingestor.consultas` (`list_races`) | 200 `{status, carreras}` con las carreras ya descargadas en MongoDB · 502 error del Ingestor |
 | `POST /simulacion` | `ingestor.commands` (`start_simulation`) | Body `{race_id, minutos_anticipacion}` (1–120, 10 por defecto). 200 `{status, simulacion_id, hora_largada}` · 404 carrera no descargada · 409 ya hay una programada o en curso · 422 orden inválida · 502 otro error del Ingestor |
 | `POST /consultas` | `admin.consultas` (consumidor de Pagos) | Body `{query, params}`. 200 `{status, tipo, filtros_aplicados, filtros_no_aplicados, data}` · 502 error de Pagos (`ok: false`) |
