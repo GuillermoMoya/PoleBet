@@ -88,7 +88,7 @@ corre `scripts/generar-tokens-servicio.sh`: agrega los tokens que faltan (sin
 ellos el Orquestador, el Motor, Usuarios y Pagos no arrancan).
 
 Si tu volumen de PostgreSQL Usuarios es anterior al escenario 5, recréalo
-(`docker compose down -v`): Usuarios crea las tablas con `create_all`, que no
+(`docker compose down -v`); si no, Usuarios no arranca. Crea las tablas con `create_all`, que no
 agrega a una tabla `users` existente las columnas del bloqueo de login
 (`failed_login_attempts`, `locked_until`).
 

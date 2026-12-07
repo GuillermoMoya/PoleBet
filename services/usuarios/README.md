@@ -87,7 +87,7 @@ el Motor. Sin la llave privada Usuarios no arranca.
 
 `create_all` solo crea tablas que faltan: no agrega columnas a una tabla `users`
 que ya existía. Una base creada antes del bloqueo progresivo no tiene
-`failed_login_attempts` ni `locked_until` y el login falla; hay que recrear el
+`failed_login_attempts` ni `locked_until` y Usuarios no arranca (`UndefinedColumn` al crear el admin inicial); hay que recrear el
 volumen `pg_usuarios_data` o agregar las columnas a mano.
 
 ## Pruebas
