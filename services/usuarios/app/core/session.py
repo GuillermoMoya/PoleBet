@@ -6,8 +6,10 @@ Por que estos atributos:
   inyectado (XSS) no se roba la sesion.
 - SameSite=Lax: el navegador no envia la cookie en peticiones que vienen de
   otro sitio (protege contra CSRF). Con el Gateway todo es el mismo origen
-  (http://localhost), asi que la cookie viaja sola a /api/... y al WebSocket.
-- Secure: solo por HTTPS. En la demo local va en False (SESSION_COOKIE_SECURE).
+  (https://localhost), asi que la cookie viaja sola a /api/... y al WebSocket.
+- Secure: solo por HTTPS. docker-compose pone SESSION_COOKIE_SECURE=true porque
+  el Gateway solo atiende HTTPS; el False por defecto es solo para correr el
+  servicio suelto sin TLS.
 - Max-Age igual a la vida del JWT: el navegador no guarda una sesion muerta.
 """
 from fastapi import Response

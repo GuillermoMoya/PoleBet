@@ -28,7 +28,8 @@ class Settings(BaseSettings):
     jwt_algorithm: str = "HS256"
     jwt_expire_minutes: int = 120
     session_cookie_name: str = "session"
-    # True solo con HTTPS. En la demo local (http://localhost) va en False.
+    # True con HTTPS: docker-compose lo pone en true (el Gateway solo atiende
+    # HTTPS). El False por defecto es para correr el servicio suelto sin TLS.
     session_cookie_secure: bool = False
 
     # ---- Token de servicio para /internal/* (RNF-17, escenario 4) ----

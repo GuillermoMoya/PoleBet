@@ -1,8 +1,8 @@
 """HU2-20, HU2-21 y HU2-22: contrato de las consultas del administrador por el Broker.
 
-Lo define esta HU (el consumidor de Pagos) porque HU2-18 (Admin/Broker, Iván)
-aún no existe. Cuando exista, Admin publica mensajes con esta forma y lee las
-respuestas con el mismo `correlation_id`. Si Iván elige otro formato, se ajusta
+Lo define esta HU (el consumidor de Pagos). Admin (HU2-18, Iván) lo usa:
+POST /consultas publica mensajes con esta forma en admin.consultas y lee las
+respuestas con el mismo `correlation_id` (services/admin/app/main.py). Si Iván elige otro formato, se ajusta
 solo aquí y en app/consumer.py; la consulta SQL (services/rentabilidad.py) no
 cambia.
 
