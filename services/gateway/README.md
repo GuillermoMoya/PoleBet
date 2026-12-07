@@ -57,6 +57,22 @@ En `/api/admin/` **no** hay `auth_request`: la CLI manda
 valida el token contra Usuarios en cada petición. Ver
 `documentation/prototipo3/escenario-2-reverse-proxy/README.md`.
 
+## Límites por IP (escenario 5)
+
+Zonas en `limites-zonas.conf`, aplicadas en `rutas.conf`. Al pasar el límite
+responde `429` (no el `503` por defecto) y lo deja en el log como `warn`.
+
+| Ruta | Límite |
+| --- | --- |
+| `/api/auth/` | `login_req`: 10 peticiones/s, `burst=20 nodelay`; `login_conn`: 20 conexiones abiertas |
+| `/api/` | `api_req`: 50 peticiones/s, `burst=100 nodelay` |
+| `/api/ws` | `ws_conn`: 50 conexiones abiertas |
+
+`/api/registro`, `/api/admin/` y `/` no tienen límite. Aparte, Usuarios bloquea
+la cuenta tras varios fallos seguidos de contraseña (ver
+`services/usuarios/README.md`). Mediciones antes/después en `resultados/`
+(`PoleBet_Escenario5_Analisis_Metricas.pdf`).
+
 ## Redes
 
 - **borde:** entrada desde el host, el Front (SSR) y la CLI.
@@ -92,3 +108,5 @@ base, no del token), o `401`. El Gateway reenvía solo `X-User-Token`. El mock d
 - El server del 8080 incluye `admin.conf`, así que `/api/admin/` también
   responde por HTTP dentro de la red `borde`. Habría que sacarlo de ese server
   (`nginx.conf`, escenario 1).
+- `/api/admin/login` no tiene `limit_req` (el comentario de `admin.conf` lo deja
+  para el escenario 5, que solo limitó `/api/auth/`, `/api/` y `/api/ws`).

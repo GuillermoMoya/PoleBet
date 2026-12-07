@@ -1,4 +1,4 @@
-// Motor de apuestas - Prototipo 1 (ArquiSoft).
+// Motor de apuestas de PoleBet (ArquiSoft).
 //
 // main solo arma las piezas y arranca el servidor. Cada modulo vive en su
 // propio paquete bajo internal/ y registra sus rutas con Register(mux, ...),

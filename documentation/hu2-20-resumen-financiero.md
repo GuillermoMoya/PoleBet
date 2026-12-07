@@ -12,7 +12,7 @@ Todo sale de `ledger_entries` (RNF-20), sumando `tokens_delta` por tipo de movim
 | --- | --- | --- |
 | `tokens_comprados` | suma de `purchase` | HU2-04 |
 | `cop_comprados` | `tokens_comprados` × `COP_PER_TOKEN` | — |
-| `apostado_individual` | − suma de `debit` (incluye apuestas sin resolver) | HU2-10 |
+| `apostado_individual` | − suma de `debit` (incluye apuestas sin resolver) | HU2-09 |
 | `pagado_individual` | suma de `settle` | HU2-10 |
 | `inscripciones_cobradas` | − suma de `buy_in` | HU2-06 |
 | `inscripciones_devueltas` | suma de `refund` | HU2-06 |

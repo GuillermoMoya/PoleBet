@@ -55,6 +55,7 @@ Visor/                  app Blazor WebAssembly
   VisorPista.razor      dibujo SVG, bucle de cuadros e indicador de estado
   ConexionMotor.cs      WebSocket con reconexión (1, 2, 4, 8 y cada 10 s)
   TextoSvg.razor        <text> de SVG (en un bloque @if Razor lo confundiría con el suyo)
+  _Imports.razor        usings comunes de los componentes
   wwwroot/index.html    página de desarrollo con el visor en modo demo (no se despliega)
 Visor.Nucleo/           lógica sin Blazor ni red, probada con xUnit
   Mensajes.cs           pista, coordenadas y posiciones (System.Text.Json generado)

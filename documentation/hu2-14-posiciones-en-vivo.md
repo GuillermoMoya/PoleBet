@@ -7,7 +7,9 @@ Mientras el Ingestor reproduce una carrera (HU2-16/HU2-19), el Motor lee de Mong
 eventos de posición que ya "salieron" según el reloj de carrera, actualiza el tablero de HU-05
 y difunde la foto por WebSocket con el mensaje `posiciones` (el Front ya lo escucha). La foto
 lleva también `vuelta` y `total_vueltas`: el Front muestra «Vuelta X/Y» (RF-19).
-`GET /posiciones` devuelve la última foto.
+La última foto también se puede pedir por REST: el front llama a `GET /api/posiciones`
+(Gateway → Orquestador), y el Orquestador la lee del Motor con `GET /internal/posiciones`
+(token de servicio `X-Internal-Service-Token`). Sin carrera, 404.
 
 ## Contrato con el Ingestor (el único que escribe en Mongo, RNF-18)
 | Colección | Campos que lee el Motor |
@@ -30,8 +32,8 @@ eventos de ese tramo. El Motor lee los eventos con `t_carrera_ms` en
    actual: el tablero queda al día.
 5. Mientras la simulación esté `en_curso`, si en 5 s de hora real no salió ninguna foto, se
    reenvía la actual aunque no haya cambios. Así quien entra o recarga la página ve la tabla sin
-   esperar al siguiente cambio de posición: el front pide `GET /api/motor/posiciones` al cargar,
-   pero el Gateway manda `/api/` al Orquestador (404). La hora real solo decide cuándo reenviar.
+   esperar al siguiente cambio de posición (complementa la foto inicial de `GET /api/posiciones`).
+   La hora real solo decide cuándo reenviar.
 
 ## Pendiente
 - Diferencias de tiempo (`intervalo`): los datos ya están en Mongo; el tablero hoy muestra

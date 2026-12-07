@@ -1,58 +1,68 @@
 # Front de PoleBet (React + Vite + TypeScript)
 
-Capa de presentación. No sabe de dónde vienen los datos: solo habla con Pagos y con el motor por REST, y con el motor por WebSocket.
+Capa de presentación: una SPA de React y un servidor Node (`server/servidor.mjs`) que la sirve y arma `/mi-pagina` con SSR (HU2-03). No sabe de dónde vienen los datos: el navegador solo habla con el API Gateway (`/api/...` por REST y `/api/ws` por WebSocket), y el servidor Node también.
 
 ## Estructura
 
 ```
 index.html
-vite.config.ts            # proxy de desarrollo y configuración de Vitest
-scripts/mock-ws.mjs       # motor de mentira para desarrollar sin el motor de Go
-scripts/dev-jwt.mjs       # firma un JWT de desarrollo (pruebas manuales contra el motor)
+vite.config.ts            # proxy de desarrollo, los dos builds (SPA y SSR) y configuración de Vitest
+server/servidor.mjs       # servidor Node del contenedor: SPA, /mi-pagina con SSR (HU2-03) y archivos del visor
+Dockerfile                # build de la SPA y del SSR, publica el visor con .NET y arma la imagen Node
 src/
   main.tsx                # proveedores: router, sesión y WebSocket
   App.tsx                 # rutas
   estilos/tokens.css      # paleta, tipografía y medidas (variables CSS)
   estilos/base.css        # clases compartidas: .tarjeta, .boton, .etiqueta...
-  api/config.ts           # URLs de los backends
-  api/http.ts             # wrapper de fetch (cookie, 401, 403, errores)
+  api/config.ts           # URLs base: /api (Gateway) y las del P1 (/api/pagos, /api/motor)
+  api/http.ts             # wrapper de fetch (cookie, 401, 403, 429, errores)
   api/ws.ts               # cliente WebSocket con reconexión
   api/WsContexto.tsx      # una sola conexión para toda la app: useWs()
   api/tipos.ts            # tipos de mensajes y respuestas
-  auth/AuthContext.tsx    # sesión: useAuth() (HU-02, login real contra Pagos)
-  auth/api.ts             # llamadas /auth/login, /auth/logout, /auth/me
+  auth/AuthContext.tsx    # sesión: useAuth() (HU2-02, contra Usuarios por el Gateway)
+  auth/api.ts             # /api/auth/login, /api/auth/logout, /api/auth/me (Usuarios) y /api/registro (Orquestador)
   auth/destino.ts         # a dónde ir después del login según el rol
   auth/RutaProtegida.tsx  # protege rutas por sesión y rol
-  componentes/            # Layout (header) y Pendiente (placeholder)
+  billetera/              # HU2-04: saldo y compra de tokens; contexto del saldo que usa el header
+  componentes/            # Layout (header) y Pendiente (avisos de «no encontrada» y «acceso denegado»)
   paginas/                # una pantalla por ruta
-  posiciones/             # HU-05: posiciones en vivo
-  mercados/               # HU-11: mercado actual, panel del admin y estado en /carrera
-  apuestas/               # HU-06: apostar (JavaScript)
+  posiciones/             # HU-05 / HU2-14: posiciones en vivo
+  eventos/                # HU2-05/06/07/09: calendario, inscripción al torneo y apuesta estática
   dinamicas/              # HU2-08: apuesta dinámica en vivo en /carrera
+  torneo/                 # HU2-11: ranking del torneo en /carrera
   visor/                  # HU2-15: tarjeta del visor de pista (<visor-pista>, Blazor) y "Siguiendo"
+  ssr/                    # HU2-03: página del usuario y sus entradas de servidor y de hidratación
+  mercados/               # P1 heredado (HU-11): mercado manual del admin y su estado en /carrera
+  apuestas/               # P1 heredado (HU-06): apostar en el mercado manual (JavaScript)
 ```
+
+`mercados/`, `apuestas/` y `paginas/Admin.tsx` son el flujo del mercado manual del P1. Siguen montados en `/carrera` y `/admin`, pero su continuidad está pendiente de decisión (`documentation/limpieza-prototipo-1.md`, §1 y §4). Su documentación está en `documentation/p1/`.
 
 ## Rutas
 
 | Ruta | Pantalla | Historia | Quién entra |
 | --- | --- | --- | --- |
-| `/registro` | Registro | HU-01 | todos |
-| `/login` | Inicio de sesión | HU-02 | todos |
-| `/carrera` | Posiciones en vivo y mercado | HU-05, HU-06, HU-08 | jugador |
-| `/billetera` | Saldo y compra de tokens | HU-03 | jugador |
-| `/admin` | Abrir mercados | HU-11, HU-12 | admin |
+| `/registro` | Registro | HU2-01 | todos |
+| `/login` | Inicio de sesión | HU2-02 | todos |
+| `/carrera` | Posiciones, visor, apuesta en vivo y ranking; también el mercado manual del P1 | HU2-14, HU2-15, HU2-08, HU2-11; P1: HU-06, HU-08, HU-11 | jugador |
+| `/eventos` | Calendario, mercados estáticos e inscripción al torneo | HU2-05, HU2-06, HU2-07, HU2-09 | jugador |
+| `/billetera` | Saldo y compra de tokens | HU-03, HU2-04 | jugador |
+| `/mi-pagina` | Página del usuario (SSR, la sirve el servidor Node, no React Router) | HU2-03 | jugador |
+| `/admin` | Abrir mercados manuales (P1 heredado, fuera del `Layout`) | HU-11, HU-12 | admin |
 | `/estado` | Diagnóstico de backends y WebSocket | HU-10 | todos |
 
-Las pantallas sin construir muestran «Pendiente: HU-XX». Para completar una, reemplaza el contenido de su archivo en `src/paginas/`; el header y el estilo ya vienen del `Layout`. Si agregas una pantalla nueva, regístrala en `App.tsx` y, si va en el menú, en `ENLACES` de `componentes/Layout.tsx`.
+Si agregas una pantalla nueva, créala en `src/paginas/`, regístrala en `App.tsx` y, si va en el menú, en `ENLACES` de `componentes/Layout.tsx`; el header y el estilo ya vienen del `Layout`.
 
 ## Correr
 
-Necesitas Node 20 o superior.
+La forma completa es con el sistema entero: `docker compose up --build` desde la raíz del repo y abrir https://localhost (el Gateway; el puerto 80 redirige a HTTPS). El contenedor `front` no publica puertos: solo lo alcanza el Gateway.
+
+Para desarrollar solo el front necesitas Node 20 o superior.
 
 ```bash
 cd services/front
 npm install
-npm run dev        # http://localhost:5173, contra los backends reales
+npm run dev        # http://localhost:5173
 ```
 
 Sin Node instalado, lo mismo con Docker:
@@ -64,51 +74,65 @@ docker run --rm -it --network host -u $(id -u):$(id -g) -e HOME=/tmp \
 
 | Comando | Qué hace |
 | --- | --- |
-| `npm run dev` | Servidor de desarrollo contra los backends reales |
-| `npm run dev:mock` | Igual, pero el motor es el mock |
-| `npm run mock` | Levanta el mock del motor en el puerto 8090 |
-| `npm run jwt` | Firma un JWT de desarrollo |
-| `npm test` | Vitest (`*.test.ts(x)`), incluye la prueba de HU-06 |
-| `npm run build` | Revisa los tipos y compila a `dist/` |
+| `npm run dev` | Servidor de desarrollo de Vite con proxy (ver abajo) |
+| `npm test` | Vitest (`src/**/*.test.ts(x)`) |
+| `npm run typecheck` | Solo revisa los tipos |
+| `npm run build` | Revisa los tipos y compila la SPA a `dist/` y el SSR a `dist-ssr/` |
+| `npm start` | Servidor Node (`server/servidor.mjs`) sobre `dist/` y `dist-ssr/` |
+| `npm run preview` | `vite preview` de `dist/` (sin SSR) |
 
 ## Cómo se conecta con los backends
 
-En desarrollo el front llama a `/api/pagos/...` y `/api/motor/...` en su mismo origen, y el proxy de Vite reenvía a `localhost:8000` y `localhost:8080` quitando el prefijo. Así la cookie de sesión viaja sola, también al abrir el WebSocket.
+El front llama a `/api/...` en su mismo origen. En Docker ese origen es el Gateway, que enruta (`services/gateway/rutas.conf`):
 
-En Docker no hay proxy: `docker-compose.yml` inyecta las URLs absolutas (`VITE_PAGOS_URL`, `VITE_MOTOR_URL`, `VITE_MOTOR_WS_URL`) al construir la imagen.
+| Prefijo | Destino |
+| --- | --- |
+| `/api/auth/` | Usuarios (login, logout, `me`) |
+| `/api/registro` | Orquestador (público) |
+| `/api/ws` | Motor (WebSocket del Difusor, valida la sesión) |
+| `/api/admin/` | Admin (lo usa la CLI, no el front) |
+| `/api/` (resto) | Orquestador, sin el prefijo `/api`, con la sesión validada |
+| `/` | Front (servidor Node, puerto interno 3000) |
+
+Como todo es del mismo origen, la cookie de sesión viaja sola, también al abrir el WebSocket. Pagos, Motor y los demás servicios no se publican al host.
+
+En desarrollo, el proxy de Vite (`vite.config.ts`) reenvía `/api` al Gateway (`PROXY_GATEWAY`, por defecto `http://localhost:80`). Además tiene dos reglas del P1, `/api/pagos` → `localhost:8000` y `/api/motor` → `localhost:8080` quitando el prefijo, que hoy no llevan a ningún lado porque docker compose ya no publica esos puertos. Ver «Problemas abiertos».
 
 ```ts
 // Las rutas son de ejemplo.
 import { http } from "../api/http";
 
-const saldo = await http.get<Saldo>("pagos", "/billetera");          // GET  {pagos}/billetera
-const compra = await http.post<Compra>("pagos", "/compras", { cop }); // POST con cuerpo JSON
+const saldo = await http.get<Billetera>("api", "/billetera");                       // GET  /api/billetera
+const compra = await http.post<Compra>("api", "/billetera/compras", { monto_cop }); // POST con cuerpo JSON
 ```
 
-`http` siempre envía la cookie y, si algo falla, lanza un `ErrorHttp` con `status` y `message` en español (`status` 0 = no hubo respuesta). Un 401 cierra la sesión, lo que lleva a `/login`; un 403 muestra un aviso de acceso denegado.
+`http` siempre envía la cookie y, si algo falla, lanza un `ErrorHttp` con `status`, `message` en español y, si el Orquestador lo manda, `codigo` (`status` 0 = no hubo respuesta). Un 401 cierra la sesión, lo que lleva a `/login`; un 403 muestra un aviso de acceso denegado; un 429 trae `reintentarEnSegundos` (de `Retry-After`).
 
 ## Variables de entorno
 
-Opcionales. Copia `.env.example` a `.env` dentro de `services/front/` para cambiarlas.
+Opcionales. Copia `.env.example` a `.env` dentro de `services/front/` para cambiarlas. `docker-compose.yml` no define ninguna `VITE_*`: la imagen usa los valores por defecto.
 
 | Variable | Por defecto | Para qué |
 | --- | --- | --- |
-| `VITE_PAGOS_URL` | `/api/pagos` (proxy) | URL de Pagos |
-| `VITE_MOTOR_URL` | `/api/motor` (proxy) | URL REST del motor |
-| `VITE_MOTOR_WS_URL` | mismo origen | URL WebSocket del motor, sin `/ws` |
-| `VITE_SHOW_LATENCY` | `false` | `true` muestra la latencia en `/carrera` |
+| `VITE_SHOW_LATENCY` | `false` | `true` muestra la latencia en `/carrera` y los fps del visor |
+| `VITE_MOTOR_WS_URL` | mismo origen (`/api/ws`) | URL WebSocket del motor, sin `/ws` |
+| `VITE_PAGOS_URL` | `/api/pagos` | Base de `http(..."pagos"...)` (P1, solo `/estado`) |
+| `VITE_MOTOR_URL` | `/api/motor` | Base de `http(..."motor"...)` (P1: mercado manual, `/estado`) |
 
-Solo para el servidor de desarrollo: `PROXY_MOTOR` y `PROXY_PAGOS` cambian a dónde reenvía el proxy.
+Solo para el servidor de desarrollo: `PROXY_GATEWAY`, `PROXY_PAGOS` y `PROXY_MOTOR` cambian a dónde reenvía el proxy.
 
-## Sesión (HU-02)
+Para el servidor Node (`npm start` y el contenedor): `PORT` (por defecto 3000) y `GATEWAY_URL`, la dirección del Gateway desde el servidor. En compose es `http://gateway:8080`, el puerto HTTP interno del Gateway.
 
-El login es real contra Pagos. El JWT vive en una cookie `HttpOnly` que JavaScript **no puede leer**; el navegador la envía sola en cada petición (`credentials: "include"`) a Pagos y al motor, también al abrir el WebSocket.
+## Sesión (HU2-02)
+
+El login es contra Usuarios, a través del Gateway. El JWT vive en una cookie `HttpOnly` que JavaScript **no puede leer**; el navegador la envía sola en cada petición (`credentials: "include"`), también al abrir el WebSocket, y el Gateway la valida en cada ruta protegida.
 
 | Momento | Qué pasa |
 | --- | --- |
-| Carga la app | `GET /auth/me`. Mientras responde, `cargando` es `true` y las rutas protegidas esperan (recargar no saca al usuario) |
-| `/login` | `iniciarSesion(email, password)` → `POST /auth/login`. Un 401 muestra «Correo o contraseña incorrectos» |
-| Botón Salir | `cerrarSesion()` → `POST /auth/logout` y vuelve a `/login` (limpia el front aunque Pagos no responda) |
+| Carga la app | `GET /api/auth/me`. Mientras responde, `cargando` es `true` y las rutas protegidas esperan (recargar no saca al usuario) |
+| `/login` | `iniciarSesion(email, password)` → `POST /api/auth/login`. Un 401 muestra «Correo o contraseña incorrectos» |
+| `/registro` | `POST /api/registro` (Orquestador: cuenta en Usuarios y billetera en Pagos) y luego el login con los mismos datos |
+| Botón Salir | `cerrarSesion()` → `POST /api/auth/logout` y vuelve a `/login` (limpia el front aunque Usuarios no responda) |
 | Cualquier 401 | `http.ts` avisa y la sesión se limpia; `RutaProtegida` lleva a `/login` |
 
 ```tsx
@@ -116,21 +140,7 @@ const { usuario, cargando, iniciarSesion, cerrarSesion } = useAuth();
 // usuario: { id, nombre, email, rol: "player" | "admin" } | null
 ```
 
-Para probar a mano hace falta un usuario en la BD. Mientras no existan el registro (HU-01) ni el admin automático (HU-12), créalo con la herramienta de desarrollo de Pagos:
-
-```bash
-docker compose exec pagos python -m app.cli crear-usuario --email ana@arqui.local --nombre "Ana Pérez" --password clave123
-```
-
-**Desarrollo con el motor simulado** (`npm run dev:mock`): el proxy de Vite apunta al mock de `scripts/mock-ws.mjs` en vez del motor de Go, así se desarrolla la carrera en vivo sin levantar el motor. El login sigue siendo real contra Pagos. El motor simulado no valida la sesión, pero el motor real sí rechaza un WebSocket sin cookie; para probar contra el motor real, firma un token:
-
-```bash
-npm run jwt                    # jugador, 120 minutos
-npm run jwt -- --rol admin
-npm run jwt -- --min 1         # vence en un minuto
-```
-
-El script imprime el token y la línea para pegarlo como cookie `session` en la consola del navegador. Toma el secreto de `JWT_SECRET` o del `.env` de la raíz del repo. Es solo para desarrollo.
+Para probar a mano, los jugadores se crean desde `/registro`. El admin lo crea Usuarios al arrancar con `ADMIN_EMAIL`, `ADMIN_PASSWORD` y `ADMIN_NAME` del `.env` de la raíz; al entrar con él, el front lo lleva a `/admin`.
 
 ## WebSocket
 
@@ -144,16 +154,17 @@ useEffect(() => suscribir<MiPayload>(TIPOS_WS.mercadoAbierto, (payload) => { /* 
 
 `suscribir` devuelve la función para desuscribirse, por eso se puede retornar directo desde el `useEffect`. Los mensajes llegan con el sobre del motor, `{ "type": "...", "payload": { ... } }`, y los tipos están en `TIPOS_WS` (`api/tipos.ts`), con los mismos nombres de `services/motor/internal/ws/mensajes.go`.
 
-## HU-05: posiciones en vivo
+## Posiciones en vivo (HU-05 / HU2-14)
 
-`/carrera` pide primero `GET /posiciones` al motor y luego escucha el mensaje `posiciones`. Cuando el WebSocket vuelve de una caída, pide la foto otra vez. Mientras no hay conexión se ve el aviso «Reconectando…», y la fila de un piloto que cambia de puesto se resalta un momento.
+`/carrera` pide primero `GET /api/posiciones` (el Orquestador lee la foto del Motor) y luego escucha el mensaje `posiciones`. Cuando el WebSocket vuelve de una caída, pide la foto otra vez. Mientras no hay conexión se ve el aviso «Reconectando…», y la fila de un piloto que cambia de puesto se resalta un momento.
 
-Formato de la foto (respuesta del `GET` y `payload` del mensaje). **Es una propuesta**: el esquema final depende de HU-04; cuando se cierre se ajusta en `api/tipos.ts` y en el mock.
+Formato de la foto (respuesta del `GET` y `payload` del mensaje; el tipo es `FotoPosiciones` en `api/tipos.ts`):
 
 ```json
 {
   "carrera_id": "2026_costa_azul",
   "vuelta": 18,
+  "total_vueltas": 57,
   "actualizado_en": "2026-10-04T18:30:00.000Z",
   "emitido_en": "2026-10-04T18:30:00.120Z",
   "pilotos": [
@@ -162,61 +173,28 @@ Formato de la foto (respuesta del `GET` y `payload` del mensaje). **Es una propu
 }
 ```
 
-`emitido_en` es el momento en que el motor envía el mensaje; con `VITE_SHOW_LATENCY=true` la pantalla muestra cuánto tardó en llegar (RNF-04). `vuelta`, `color_equipo` y `emitido_en` son opcionales.
-
-Falta en el motor: el módulo `posiciones` (`GET /posiciones` y la difusión del mensaje). Hasta entonces, HU-05 se prueba con el mock.
-
-### Mock del motor
-
-```bash
-npm run mock        # terminal 1: motor falso en http://localhost:8090
-npm run dev:mock    # terminal 2: Vite con el proxy del motor apuntando al mock
-```
-
-El mock responde `GET /posiciones` y `GET /health`, y emite `posiciones` cada 2 segundos con un adelantamiento al azar. No valida la sesión. Para ver la reconexión, detén el mock con Ctrl+C y vuelve a levantarlo. `MOCK_PORT` y `MOCK_INTERVALO_MS` cambian el puerto y el ritmo.
-
-#### Sin Node instalado (solo Docker)
-
-Desde `services/front`, en una terminal de Linux, macOS o WSL. Primero el front, que también instala las dependencias:
-
-```bash
-# Terminal 1: front en modo mock -> http://localhost:5173
-docker run --rm -it --name polebet-front -p 5173:5173 \
-  -u $(id -u):$(id -g) -e HOME=/tmp -e VITE_SHOW_LATENCY=true \
-  -v "$PWD":/app -w /app node:22-alpine sh -c "npm install && npm run dev:mock"
-```
-
-Cuando Vite diga que está listo, levanta el mock en otra terminal. Comparte la red del contenedor del front, así el proxy lo encuentra en `localhost:8090`:
-
-```bash
-# Terminal 2: mock del motor
-docker run --rm -it --name polebet-mock --network container:polebet-front \
-  -u $(id -u):$(id -g) -e HOME=/tmp \
-  -v "$PWD":/app -w /app node:22-alpine npm run mock
-```
-
-Abre http://localhost:5173. Para ver la reconexión, detén la terminal 2 con Ctrl+C y vuelve a correr su comando. Al terminar, detén primero el mock y luego el front.
+`emitido_en` es el momento en que el motor envía el mensaje; con `VITE_SHOW_LATENCY=true` la pantalla muestra cuánto tardó en llegar (RNF-04). `vuelta`, `total_vueltas`, `color_equipo` y `emitido_en` son opcionales. El lado del Motor está en `documentation/hu2-14-posiciones-en-vivo.md`.
 
 ## Apuestas dinámicas (HU2-08)
 
 En `/carrera`, el panel «Apuesta en vivo» (`dinamicas/PanelDinamico.tsx`)
 escucha el mensaje `mercado_dinamico` del motor (`useMercadoDinamico`). Convive
-con el mercado del P1 (`mercado_abierto/cerrado/liquidado`), que no cambia.
+con el mercado manual del P1 (`mercado_abierto/cerrado/liquidado`), que no cambia.
 
 - **Fases:** abierto (se apuesta), cerrado (observación) y resuelto
   (`winning_option`). El cierre de un mercado que no se vio abierto se ignora.
-- **Quien entra con un mercado ya abierto:** no hay ruta REST del mercado
-  dinámico actual, pero el motor reenvía el abierto cada 5 s; quien entra o
-  recarga la página lo ve en a lo sumo 5 s. Recibir el mismo mercado abierto
-  varias veces no cambia nada (opción elegida, monto ni apuesta hecha).
+- **Quien entra con un mercado ya abierto:** al montar se pide la foto inicial
+  con `GET /api/dinamica-actual` (el Orquestador la lee del Motor), y además el
+  motor reenvía el abierto cada 5 s. Recibir el mismo mercado abierto varias
+  veces no cambia nada (opción elegida, monto ni apuesta hecha); un mensaje
+  viejo no hace retroceder la fase.
 - **Cuenta regresiva** con `closes_at`: solo informativa; el motor cierra con el
   tiempo de carrera (RNF-19) y rechaza lo que llegue tarde.
 - **Antes de confirmar (RF-09):** «si aciertas recibes monto × multiplicador»
   (truncado como el motor y Pagos) y el modo. El modo sale de
   `GET /api/eventos/{event_id}` (inscrito con torneo `activo` = torneo, si no
-  individual; `documentation/orquestador-api.md` §3.4). Si esa ruta aún no
-  existe (HU2-05), dice «el modo se confirma al apostar»: el punto de conexión
-  es `dinamicas/api.ts` (`obtenerEvento`) y no hay que cambiar nada más.
+  individual; `documentation/orquestador-api.md` §3.4). Si esa petición falla,
+  dice «el modo se confirma al apostar» (`dinamicas/api.ts`, `obtenerEvento`).
 - **Apostar:** `POST /api/apuestas {mercado_id, opcion, monto}` (§3.6) con una
   `Idempotency-Key` por intento (`dinamicas/apuesta.ts`): los reintentos la
   reutilizan y solo se renueva tras un éxito o si cambian mercado, opción o
@@ -274,15 +252,26 @@ navegador coincidan (si no, React avisa que la hidratación no coincide).
 
 `npm run build` hace dos builds: el del navegador (`dist/`, con la SPA y la
 entrada de hidratación, más `dist/.vite/manifest.json`) y el del servidor
-(`dist-ssr/`). Para probarlo sin Docker, con el resto del sistema arriba:
-
-```bash
-npm run build
-GATEWAY_URL=http://localhost PORT=3000 npm start
-```
+(`dist-ssr/`). Después, `npm start` levanta el servidor con `PORT` y
+`GATEWAY_URL`. La forma probada es el contenedor, con el sistema arriba (`docker compose up --build`):
+fuera de Docker el Gateway solo publica 80 (que redirige a HTTPS) y 443 con un
+certificado de la CA local, así que `GATEWAY_URL=http://localhost` ya no sirve.
 
 El resto de rutas las sirve el mismo servidor desde `dist/`, con caída a
-`index.html` para React Router.
+`index.html` para React Router. `GET /health` es el healthcheck del contenedor.
+
+## Problemas abiertos
+
+- **`/api/pagos` y `/api/motor` (P1).** `api/config.ts` y `vite.config.ts` aún los usan para
+  `/estado` (`GET /health` de Pagos y del Motor) y para el mercado manual del P1
+  (`mercados/api.ts`: `GET /mercados/actual`, `POST /mercados`; `apuestas/api.js`).
+  En Docker el Gateway no tiene esas rutas: caen en `/api/` y van al Orquestador, que
+  no las expone. En desarrollo el proxy apunta a `localhost:8000` y `localhost:8080`,
+  que compose ya no publica. Queda atado a la decisión sobre el flujo P1
+  (`documentation/limpieza-prototipo-1.md`).
+- **Proxy de desarrollo hacia el Gateway.** `PROXY_GATEWAY` por defecto es
+  `http://localhost:80`, que ahora responde 301 a HTTPS. No está verificado que
+  `npm run dev` funcione contra el Gateway sin ajustar el proxy.
 
 ## Estilo
 

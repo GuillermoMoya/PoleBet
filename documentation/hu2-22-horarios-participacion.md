@@ -49,10 +49,10 @@ Los mismos del resumen financiero (`FiltrosResumen`): `plantilla` y `top_n` no a
 
 Sin datos: listas vacías. Filtros inválidos: `{"ok": false, "error": "filtros_invalidos"}`.
 
-## Límites conocidos (fuera de esta HU)
+## Límites conocidos
 
-1. **`por_vuelta` sale con todo en `vuelta: null`.** El Motor no asigna `lap` al débito que manda a Pagos (`services/motor/internal/apostar/apostar.go`), aunque RF-27 pide que cada apuesta guarde la vuelta en que se hizo. Es de HU2-09; la consulta ya agrupa por vuelta en cuanto llegue el dato.
-2. **Los horarios solo cubren apuestas individuales.** Las de torneo se guardan solo en Redis y no llegan a `bets` de Pagos (RF-12 y RNF-20 piden que Pagos las registre). También es de HU2-09.
+1. **`vuelta: null`** agrupa las apuestas sin vuelta. El Motor manda la vuelta actual en `lap` en los dos modos (`services/motor/internal/apostar/apostar.go`, RF-27); queda nula si se apostó antes de la largada o si el Motor no pudo leer la vuelta.
+2. **Los horarios solo cubren apuestas individuales.** Las de torneo sí están en `bets` (`mode = torneo`, `POST /internal/bets/torneo`), pero se pagan en fichas y `horarios` mide tokens: no las suma y con `modo = torneo` sale vacío.
 
 ## Archivos
 

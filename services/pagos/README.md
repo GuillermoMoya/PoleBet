@@ -6,13 +6,14 @@ navegador: lo llaman el Orquestador y el Motor por las rutas `/internal/*`.
 Las cuentas, el login y el JWT viven en Usuarios.
 
 Modelo de datos: `documentation/modelo-datos-p2.pdf` (el del prototipo 1 queda
-en `documentation/modelo-datos-pagos-p1.pdf`).
+en `documentation/p1/modelo-datos-pagos-p1.pdf`).
 
 ## Estructura
 
 ```
 app/
-├── main.py               # crea la app: lifespan (espera BD + crea tablas), routers
+├── main.py               # crea la app: lifespan (exige tokens, espera BD + crea tablas), routers
+├── consumer.py           # consumidor AMQP (contenedor pagos-consumer, ver abajo)
 ├── core/config.py        # variables de entorno (Settings)
 ├── core/internal_auth.py # comparación del token de servicio
 ├── db.py                 # engine, SessionLocal, get_db, wait_for_db, init_db
@@ -39,6 +40,16 @@ distintos; sin ellos la app HTTP no arranca, el consumidor AMQP no los
 necesita). Sin token, con otro o con el de otro par: 401. El rol del jugador no se valida
 aquí: lo valida el Orquestador con el `rol` de la identidad firmada (`X-User-Token`).
 
+## Configuración
+
+| Variable | Uso |
+| --- | --- |
+| `DATABASE_URL` | PostgreSQL Pagos (app HTTP y consumidor) |
+| `TOKEN_DESDE_ORQUESTADOR`, `TOKEN_DESDE_MOTOR` | tokens de servicio aceptados (solo la app HTTP; en el compose salen de `TOKEN_ORQUESTADOR_PAGOS` y `TOKEN_MOTOR_PAGOS` del `.env`) |
+| `COP_PER_TOKEN` | tasa de la compra (1000 por defecto) |
+| `RABBITMQ_URL` | solo el consumidor; sin ella no arranca |
+| `EVENT_BUY_IN`, `EVENT_INITIAL_CHIPS`, `EVENT_COMMISSION_PCT`, `EVENT_MIN_PLAYERS`, `EVENT_MIN_WAGER_PCT` | torneo (HU2-06, HU2-12). El compose no las pasa a Pagos: se usan los valores por defecto de `app/core/config.py` (100, 1000, 10, 4, 50) |
+
 ## Billetera (T2-03, HU2-04)
 
 | Endpoint | Qué hace | Respuestas |
@@ -55,6 +66,31 @@ aquí: lo valida el Orquestador con el `rol` de la identidad firmada (`X-User-To
   choquen; la arma el Orquestador.
 - Ledger y saldo en una sola transacción; el saldo se suma con
   `balance = balance + x` en un solo `UPDATE`.
+
+## Actividad del jugador (HU2-03, Orquestador → Pagos)
+
+| Endpoint | Qué devuelve |
+| --- | --- |
+| `GET /internal/users/{user_id}/event-entries` | eventos donde está inscrito |
+| `GET /internal/users/{user_id}/bets?status=&limit=` | sus apuestas (`status` opcional; `limit` 1–100, 50 por defecto) |
+| `GET /internal/users/{user_id}/ledger?limit=` | últimos movimientos de tokens (`limit` 1–50, 10 por defecto) |
+
+Un jugador sin actividad recibe listas vacías, no 404. Las usa la página SSR
+(`GET /pagina-usuario` del Orquestador).
+
+## Eventos e inscripción (HU2-06)
+
+| Endpoint | Quién | Qué hace |
+| --- | --- | --- |
+| `POST /internal/events` | Motor (HU2-07) | crea el evento (idempotente por `event_id`) |
+| `GET /internal/events?status=programado,en_curso` | Orquestador | calendario (HU2-05), con nº de inscritos |
+| `GET /internal/events/{id}` | Orquestador, Motor | estados, botín e inscritos |
+| `GET /internal/events/{id}/markets?kind=` | Orquestador | mercados del evento (HU2-05) |
+| `POST /internal/events/{id}/registrations` | Orquestador | inscribe y cobra el `buy_in` (`Idempotency-Key: event-entry:{id}:{user_id}`) |
+| `GET /internal/events/{id}/registrations/{user_id}` | Orquestador | ¿está inscrito? (404 = no) |
+| `POST /internal/events/{id}/start` | Motor | largada: cierra inscripciones; con pocos inscritos devuelve el `buy_in` |
+
+Respuestas y reglas en `documentation/hu2-06-inscripcion-evento.md`.
 
 ## Apuestas individuales (Motor → Pagos)
 
@@ -148,6 +184,10 @@ Lo publica Admin (HU2-18). Lógica del consumidor en `app/consumer.py` y
 | `POST /internal/markets/{market_id}/open` | — | 200 `MarketOut` (programado → abierto; ya abierto no cambia) · 404 · 409 cerrado o liquidado |
 | `POST /internal/markets/{market_id}/close` | — | 200 `MarketOut` (programado/abierto → cerrado; ya cerrado o liquidado no cambia) · 404 |
 | `POST /internal/markets/{market_id}/resolve` | `{winning_option}` | 200 `MarketOut` (guarda el ganador; el mismo ganador otra vez no cambia) · 404 · 409 mercado no cerrado u otro ganador ya guardado · 422 opción que no es del mercado |
+| `POST /internal/markets/{market_id}/liquidated` | — | 200 `{market_id, status, nueva}` (cerrado con ganador → liquidado; repetirlo no cambia) · 404 · 409 sin ganador, no cerrado o con apuestas `pending` |
+| `GET /internal/markets?status=&resuelto=&limit=` | — | 200 lista de `MarketOut` (HU2-10 busca `status=cerrado&resuelto=true`) |
+| `GET /internal/markets/{market_id}` | — | 200 `MarketOut` (estado, opciones, multiplicadores; HU2-09) · 404 |
+| `GET /internal/markets/{market_id}/bets?mode=&status=&user_id=` | — | 200 apuestas del mercado (HU2-10; `user_id` para HU2-13) · 404 |
 
 - `market_id` lo genera quien llama y hace de clave de idempotencia. Al comparar
   un reintento se ignora `status` (pudo avanzar con open/close).
@@ -180,9 +220,11 @@ Lo publica Admin (HU2-18). Lógica del consumidor en `app/consumer.py` y
 
 ## Correr
 
-Con todo el sistema: `docker compose up --build` desde la raíz. Pagos no
-publica puerto; se prueba desde otro contenedor de la red `interna` o con las
-pruebas.
+Con todo el sistema: `docker compose up --build` desde la raíz. Pagos (puerto
+8000) no publica puerto al host: solo lo alcanzan el Orquestador (red
+`orq_backend`) y el Motor (red `motor_pagos`), y su base está en `datos_pagos`.
+El consumidor (`pagos-consumer`) está en `broker` y `datos_pagos`. Se prueba con
+las pruebas o con el flujo completo por el Gateway.
 
 Pruebas (Python 3.12+). El PostgreSQL del compose no publica su puerto, así
 que se usa uno aparte:

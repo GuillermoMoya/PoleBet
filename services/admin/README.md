@@ -3,7 +3,8 @@
 Servicio que atiende a la CLI del administrador. **No está publicado al host**:
 escucha en el puerto 8003 solo dentro de Docker y se alcanza a través del API Gateway en
 **`https://localhost/api/admin/`** (escenario 2 del P3, reverse proxy; red interna
-`gw_admin`, que comparte solo con el Gateway). El Gateway quita el prefijo:
+`gw_admin`, que comparte solo con el Gateway; además está en `admin_usuarios` y
+`broker`, también internas). El Gateway quita el prefijo:
 `/api/admin/login` → `/login`. No publica `/docs`, `/redoc` ni `/openapi.json`; el
 contrato es este README. No toca dinero ni apuestas: habla con Pagos y
 con el Ingestor **solo por el Broker** (RabbitMQ), en petición-respuesta.
@@ -34,6 +35,7 @@ pregunta a Usuarios por la red interna (`app/sesion.py`).
 | Credenciales incorrectas en `/login` | **401** «Correo o contraseña incorrectos» |
 | Rol `player` | **403** «Solo los administradores pueden usar la CLI» |
 | Usuarios no responde | **503** |
+| Usuarios responde algo inesperado | **502** |
 
 El token dura lo que el JWT de Usuarios (`JWT_EXPIRE_MINUTES`, 120 por defecto). No hay
 logout en Admin: la CLI simplemente descarta el token.
@@ -44,10 +46,14 @@ Todas menos `/health` y `/login` exigen `Authorization: Bearer <token>` de un ad
 
 | Ruta | Cola | Respuestas |
 | --- | --- | --- |
-| `POST /login` | — (Usuarios por REST) | 200 `{token, usuario}`, 401, 403 o 503 (ver arriba) |
-| `GET /carreras` | `ingestor.consultas` (`list_races`) | 200 con las carreras ya descargadas en MongoDB |
-| `POST /simulacion` | `ingestor.commands` (`start_simulation`) | 200 `{simulacion_id, hora_largada}`, 409 si ya hay una programada o en curso, 404 si la carrera no está descargada |
-| `POST /consultas` | `admin.consultas` (consumidor de Pagos) | 200 con `data`, `filtros_aplicados` y `filtros_no_aplicados` |
+| `GET /health` | — | 200 `{estado, servicio}` |
+| `POST /login` | — (Usuarios por REST) | 200 `{status, token, usuario}`, 401, 403, 502 o 503 (ver arriba) |
+| `GET /carreras` | `ingestor.consultas` (`list_races`) | 200 `{status, carreras}` con las carreras ya descargadas en MongoDB · 502 error del Ingestor |
+| `POST /simulacion` | `ingestor.commands` (`start_simulation`) | Body `{race_id, minutos_anticipacion}` (1–120, 10 por defecto). 200 `{status, simulacion_id, hora_largada}` · 404 carrera no descargada · 409 ya hay una programada o en curso · 422 orden inválida · 502 otro error del Ingestor |
+| `POST /consultas` | `admin.consultas` (consumidor de Pagos) | Body `{query, params}`. 200 `{status, tipo, filtros_aplicados, filtros_no_aplicados, data}` · 502 error de Pagos (`ok: false`) |
+
+Las tres rutas del Broker responden además 504 (sin respuesta en 10 s) o 503 (Broker
+caído). Un body con campos de más o valores inválidos da 422 (`extra="forbid"`).
 
 Con el stack levantado. `--cacert` verifica el certificado del Gateway con su CA local
 (`services/gateway/certs/ca.crt`, de `scripts/generar-certs.sh`).

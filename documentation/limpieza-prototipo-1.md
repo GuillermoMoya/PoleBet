@@ -7,6 +7,21 @@ borra, qué se archiva como referencia y qué se renombra.
 > Convención de numeración: **HU-NN** (un dígito, p. ej. HU-04, HU-06, HU-11)
 > son del **P1**; **HU2-NN** son del **P2**.
 
+## Estado
+
+Ya se hizo (rama `docs/sincronizar-documentacion`):
+
+- §2: los documentos del P1 se movieron a [`p1/`](p1/README.md), con una nota
+  de «documento histórico» al inicio de cada `.md`, y se corrigieron los enlaces.
+- §5: se borraron `mock-ws.mjs` y `dev-jwt.mjs`, sus scripts de `package.json`,
+  la dependencia `ws` y el modo `mock` de `vite.config.ts`.
+- §6: se corrigió el encabezado de `services/motor/main.go`.
+- Los README de la raíz y de cada servicio, las fichas `hu2-*.md` y
+  `orquestador-api.md` se sincronizaron con el código.
+
+Sigue pendiente: la decisión de §1.2 (y con ella §3.1, §4 y §7), la barra
+duplicada de §1.1 y lo que se encontró al sincronizar (§8).
+
 ## Cómo leer esta lista
 
 Cada ítem lleva una etiqueta:
@@ -76,7 +91,8 @@ Sugerencia: crear `documentation/p1/` y mover ahí estos archivos, o añadir una
 nota al inicio de cada `.md` del P1 aclarando que es histórico.
 
 Vigentes (NO tocar): todos los `hu2-*.md`, `modelo-datos-p2.*`,
-`orquestador-api.md`, y los PDFs "… prototipo 2.pdf" de la raíz.
+`orquestador-api.md` y `prototipo3/`. (Los PDFs "… prototipo 2.pdf" que antes
+estaban en la raíz ya no están en el repo.)
 
 ---
 
@@ -96,7 +112,15 @@ Vigentes (NO tocar): todos los `hu2-*.md`, `modelo-datos-p2.*`,
   flujo P2 (dinámicas) NO pasa por aquí: va por el Orquestador.
 
 O sea, `POST /apuestas` + `internal/apuestas/` + el worker `liquidacion` forman
-la **cadena de apuesta manual del P1**, paralela a la del P2. Retirarla va de la
+la **cadena de apuesta manual del P1**, paralela a la del P2.
+
+Ojo al retirarla: en `main.go` el worker de `liquidacion` recibe el cliente de
+Pagos que devuelve `registrarApuestas` (borrar `internal/apuestas/` rompe la
+compilación) y además tiene una rama de HU2-11 que liquida apuestas de torneo en
+fichas (`ConLiquidadorTorneo`). Esa rama lee `modo`, `evento_id` y
+`multiplicador` de `apuestas_contexto`, pero ningún código del P2 escribe esos
+campos, así que en la práctica no corre: las apuestas de torneo del P2 las
+liquida `internal/liquidar` (HU2-10). Retirarla va de la
 mano con la decisión de §1.2.
 
 ### 3.2 Otros backends — sin restos de P1
@@ -130,7 +154,7 @@ flujo, al menos migrarlo a TypeScript.
 |---|---|---|
 | Mock del motor para desarrollar sin Go | `services/front/scripts/mock-ws.mjs` (+ scripts `mock`/`dev:mock` en `package.json`) | **BORRAR** (ya existe el motor real) |
 | JWT de dev "mientras no exista el login" | `services/front/scripts/dev-jwt.mjs` (+ script `jwt` en `package.json`) | **BORRAR** (el login ya existe, HU2-01/02) |
-| `OPENF1_API_KEY` ausente en `.env` | Está en `.env.example`, falta en `.env` | **CORREGIR** (no es resto de P1, es inconsistencia P2: añadirla al `.env`) |
+| `OPENF1_API_KEY` ausente en `.env` | Está en `.env.example`, falta en `.env` | **CORREGIR** en cada máquina (el `.env` no se versiona). Es opcional: compose usa vacío por defecto |
 
 Nota verificada: `services/front/dist/` y `dist-ssr/` existen localmente pero
 **ya están en `.gitignore` (líneas 11-12) y NO están versionados** — no hay nada
@@ -172,3 +196,67 @@ del P2 y se queda; confirma la convivencia P1/P2.)
 4. **Correcciones de texto rápidas:** encabezado de `motor/main.go`, añadir
    `OPENF1_API_KEY` al `.env`.
 5. **Issue ya abierto:** barra de navegación duplicada en "Mi página".
+
+---
+
+## 8. Encontrado al sincronizar la documentación (código, no se tocó)
+
+Problemas de código o de comportamiento que aparecieron al comparar los README
+con el código. Ninguno se corrigió en la rama de documentación.
+
+### Flujo del P1 inalcanzable
+
+- El Gateway (`rutas.conf`) solo manda `/api/ws` al Motor, y el Orquestador no
+  tiene `/mercados` ni `/apuestas`. Las llamadas del front del P1
+  (`/api/motor/...`, `/api/pagos/...`: `mercados/api.ts`, `apuestas/api.js` y
+  las tarjetas de salud de `/estado`) caen en el Orquestador y deberían
+  responder 404. Además el Motor ya no lee la cookie. Esto se dedujo de la
+  configuración y no se probó corriendo. Si se confirma, `Admin.tsx` y
+  `MercadoJugador` no funcionan detrás del Gateway, lo que pesa a favor de
+  retirarlos (§1.2).
+- Por el mismo flujo, el Motor sigue escribiendo en MongoDB (`mercados`,
+  `apuestas_contexto`), contra la regla de que el Ingestor es el único que
+  escribe (RNF-18).
+
+### Desarrollo local del front
+
+- `vite.config.ts` apunta `/api/pagos` y `/api/motor` a `localhost:8000` y
+  `localhost:8080`, que compose ya no publica. `PROXY_GATEWAY` por defecto es
+  `http://localhost:80`, que hoy responde 301 a HTTPS.
+- `services/front/server/servidor.mjs` usa `http://gateway:80` por defecto
+  (compose le pasa `http://gateway:8080`, así que solo afecta fuera de compose).
+
+### Configuración y datos
+
+- Usuarios crea las tablas con `create_all`, sin migraciones: una base anterior
+  al escenario 5 no tiene `failed_login_attempts` ni `locked_until` y el login
+  falla hasta recrear el volumen.
+- `EVENT_INITIAL_CHIPS`, `EVENT_COMMISSION_PCT` y `EVENT_MIN_WAGER_PCT` se le
+  pasan al Motor pero no a Pagos y no están en `.env.example`. El Motor valida
+  `EVENT_COMMISSION_PCT` pero no lo usa.
+- Falta en el Motor `GET /internal/torneos/{evento_id}/jugadores/{user_id}`:
+  la página del jugador con torneo activo muestra fichas y puesto nulos (ver
+  §5 de `orquestador-api.md`).
+- `/api/admin/login` no tiene `limit_req` en el Gateway (los otros límites del
+  escenario 5 sí están).
+
+### Comentarios y textos desactualizados en el código
+
+- `services/motor/internal/health/health.go`: `GET /` responde
+  "Motor de apuestas - Prototipo 1".
+- `services/motor/internal/liquidacion/*.go`: citan `ingest/replay.go`, que ya
+  no existe.
+- `services/orquestador/internal/pagina/pagina.go` y
+  `services/pagos/app/routers/eventos.py`: mencionan `X-User-Id` / `X-User-Rol`,
+  reemplazados por `X-User-Token`.
+- `services/usuarios/app/core/session.py` y `config.py`: dicen que la cookie no
+  es `Secure` en la demo local, pero compose pone `SESSION_COOKIE_SECURE=true`.
+- `services/pagos/app/schemas/consultas.py`: dice "HU2-18 aún no existe".
+- `services/pagos/app/services/horarios.py`: dice que las apuestas de torneo no
+  se guardan en Pagos, pero ya se guardan en `bets` (`mode = torneo`). Queda por
+  decidir si `horarios` (RF-27) debe contarlas.
+- Front: los comentarios de `api/config.ts` y `.env.example` dicen que compose
+  inyecta `VITE_*` (ya no); `App.tsx` no lista `/eventos`;
+  `auth/usuariosPrueba.ts` menciona Pagos; `dinamicas/api.ts` dice que una ruta
+  que ya existe "no existe todavía".
+- `services/gateway/nginx.conf`: el encabezado no lista `endurecimiento.conf`.

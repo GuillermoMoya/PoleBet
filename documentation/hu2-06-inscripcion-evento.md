@@ -1,6 +1,6 @@
 # HU2-06 — Inscripción al torneo (parte Pagos)
 
-Parte de **Pagos** lista sobre las tablas de T2-03 (`events`, `event_entries`, `wallets`, `ledger_entries`) y alineada con `documentation/orquestador-api.md` (§3.5). Faltan la ruta del **Orquestador** (`POST /api/eventos/{id}/inscripcion`), las fichas en **Redis** y el **Front**.
+Parte de **Pagos** sobre las tablas de T2-03 (`events`, `event_entries`, `wallets`, `ledger_entries`), alineada con `documentation/orquestador-api.md` (§3.5). El resto del flujo: el **Orquestador** expone `POST /api/eventos/{id}/inscripcion` (`internal/inscripcion`, arma la `Idempotency-Key`), el **Motor** crea el evento, marca la largada y crea las fichas en **Redis** a los `players` que devuelve (`internal/estaticas`, HU2-11), y el **Front** tiene la inscripción en el calendario (`src/eventos/`).
 
 ## Reglas (prototipo 2)
 
@@ -15,7 +15,7 @@ Parte de **Pagos** lista sobre las tablas de T2-03 (`events`, `event_entries`, `
 - Una sola inscripción por jugador y evento; los reintentos no cobran doble.
 - Solo se inscribe con el torneo `abierto` (antes de la largada). La largada la marca el Motor con el **tiempo de carrera**.
 - Al largar con menos de `EVENT_MIN_PLAYERS` inscritos: se devuelve el `buy_in` a todos (`refund` en el ledger), el botín queda en 0 y el torneo pasa a `cancelado`. La carrera sigue y las estáticas se liquidan igual.
-- El rol (`player`) lo valida el **Orquestador** con `X-User-Rol`. Pagos no consulta usuarios.
+- El rol (`player`) lo valida el **Orquestador** con el `rol` de la identidad firmada (`X-User-Token`). Pagos no consulta usuarios.
 
 ## Estados del evento
 
@@ -28,12 +28,12 @@ Parte de **Pagos** lista sobre las tablas de T2-03 (`events`, `event_entries`, `
 
 ## API interna de Pagos
 
-Todas exigen `X-Internal-Service-Token`.
+Todas exigen `X-Internal-Service-Token` (el del Orquestador o el del Motor, escenario 4).
 
 | Método y ruta | Quién | Respuestas |
 | --- | --- | --- |
-| `POST /internal/events` `{event_id (uuid), race_key, starts_at, buy_in?, initial_chips?, commission_pct?}` | Quien arranque la simulación (HU2-07, Tomás: puede usarla o reemplazarla) | 201 creado · 200 ya existía igual · 409 mismo id con otra configuración |
-| `GET /internal/events/{id}` | Todos | 200 `{status, tournament_status, buy_in, pot, registered, starts_at, …}` · 404 |
+| `POST /internal/events` `{event_id (uuid), race_key, starts_at, buy_in?, initial_chips?, commission_pct?}` | Motor, al arrancar la simulación (HU2-07) | 201 creado · 200 ya existía igual · 409 mismo id con otra configuración |
+| `GET /internal/events/{id}` | Orquestador y Motor | 200 `{status, tournament_status, buy_in, pot, registered, starts_at, …}` · 404 |
 | `POST /internal/events/{id}/registrations` `{user_id}` + `Idempotency-Key: event-entry:{id}:{user_id}` | Orquestador | 201 inscrito `{buy_in, initial_chips, pot, saldo}` · 200 ya inscrito (no cobra) · 400 clave inválida · 404 evento · 409 inscripciones cerradas · 422 saldo insuficiente |
 | `GET /internal/events/{id}/registrations/{user_id}` | Orquestador | 200 `{tournament_status, refunded}` · 404 no inscrito |
 | `POST /internal/events/{id}/start` | Motor | 200 `{status, tournament_status, pot, players, refunded, nueva}`; repetirla no devuelve dos veces |
@@ -52,6 +52,6 @@ Concurrencia: inscribir y largar bloquean la fila del evento (`SELECT … FOR UP
 ## Notas para el equipo
 
 - **Juan Diego (T2-03):** uso tus tablas sin cambiarlas; el saldo sale de `wallets`. `min_players` y `min_wager_pct` quedaron en configuración porque no están en el modelo; si se agregan al documento, se pasan a columnas de `events`.
-- **Tomás (HU2-07):** `POST /internal/events` ya existe; úsala o reemplázala al crear el evento automáticamente.
+- **HU2-07:** el Motor crea el evento con `POST /internal/events` y llama a `/start` en la largada.
 - **Guillermo (HU2-11/12):** las fichas viven en Redis; `players` de la largada dice a quién crearle `initial_chips`. Para el reparto: `events.pot`, `events.commission_pct`, `EVENT_MIN_WAGER_PCT` y las columnas de `event_entries`.
 - Cambian tablas y restricciones: hay que recrear la base con `docker compose down -v`.
