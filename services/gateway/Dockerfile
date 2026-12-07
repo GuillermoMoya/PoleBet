@@ -1,4 +1,4 @@
-# API Gateway — STUB base (T2-04). Nginx como única entrada de los jugadores.
+# API Gateway (T2-01). Nginx como única entrada de jugadores y administrador.
 FROM nginx:1.27-alpine
 
 # conf.d/ se incluye dentro del bloque http; polebet/ lo incluye nginx.conf dentro del server.
