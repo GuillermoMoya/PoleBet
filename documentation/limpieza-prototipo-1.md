@@ -199,64 +199,49 @@ del P2 y se queda; confirma la convivencia P1/P2.)
 
 ---
 
-## 8. Encontrado al sincronizar la documentación (código, no se tocó)
+## 8. Problemas de código encontrados al sincronizar (verificados)
 
-Problemas de código o de comportamiento que aparecieron al comparar los README
-con el código. Ninguno se corrigió en la rama de documentación.
+Se verificaron con el stack levantado (`docker compose up --build`, volúmenes
+nuevos) o leyendo el código, según se indica. Ninguno está corregido.
 
-### Flujo del P1 inalcanzable
+| # | Problema | Veredicto | Cómo se verificó |
+|---|---|---|---|
+| 1 | El mercado manual del P1 no funciona detrás del Gateway | **Real** | Con sesión de jugador y de admin: `GET /api/motor/mercados/actual`, `POST /api/motor/apuestas`, `POST /api/motor/mercados`, `GET /api/motor/health` y `GET /api/pagos/health` responden **404** (`404 page not found` del Orquestador). `Admin.tsx`, `MercadoJugador` y las tarjetas de `/estado` están rotos |
+| 2 | El Motor escribe en MongoDB | **Real** | Al arrancar con Mongo vacío el Motor crea el índice `uq_un_mercado_abierto` en `mercados` (no lo crea `db/mongo/init` ni el Ingestor). El resto de escrituras (`mercados`, `apuestas_contexto`) son del flujo del P1 y solo ocurren con datos viejos, porque sus rutas son inalcanzables (1). El Motor usa el mismo usuario root de Mongo que el Ingestor: nada impide que escriba |
+| 3 | Una base de Usuarios anterior al escenario 5 rompe el login | **Real, y peor**: Usuarios **no arranca** | Se borraron `failed_login_attempts` y `locked_until` y se reinició Usuarios: `UndefinedColumn ... Application startup failed`, el contenedor queda reiniciándose y el login da 502 |
+| 4 | Falta `GET /internal/torneos/{evento_id}/jugadores/{user_id}` en el Motor | **Real** | El Orquestador la llama (`internal/pagina/pagina.go:275`); el Motor no la registra y responde 404. Con torneo activo, "Mi página" muestra fichas y puesto nulos y el aviso de error |
+| 5 | `/api/admin/login` sin `limit_req` | **Real** | 60 peticiones simultáneas: `/api/admin/login` responde 60×401; `/api/auth/login` responde 20×401 y 40×429 |
+| 6 | `EVENT_*` distintos entre Motor y Pagos | **Real, impacto acotado** | Leyendo código: compose solo se las pasa al Motor y Pagos en Docker siempre usa sus valores por defecto. Las fichas reales y el reparto salen de Pagos; los valores del Motor solo alimentan el ranking en vivo (`min_apostado`, `elegible`, `avance_pct`). Si alguien las define en `.env`, el ranking puede mostrar «elegible» a quien Pagos no le paga. `EVENT_COMMISSION_PCT` se valida en el Motor y no se usa |
+| 7 | Proxy de desarrollo del front apunta a puertos que no existen | **Real** | `localhost:8000` y `localhost:8080` no responden; `http://localhost:80` responde 301 a HTTPS. `servidor.mjs` usa `http://gateway:80` por defecto (compose le pasa `:8080`, así que solo afecta fuera de compose) |
+| 8 | Rama de torneo (HU2-11) del worker `liquidacion` nunca corre | **Real** | Leyendo código: los únicos que escriben `apuestas_contexto` son `internal/apuestas` (sin `modo`, `evento_id` ni `multiplicador`) y el propio worker. Las apuestas de torneo del P2 las liquida `internal/liquidar`. La rama no tiene tests |
+| 9 | `GET /` del Motor dice "Prototipo 1" | **Real** | Responde `{"message":"Motor de apuestas - Prototipo 1","service":"motor"}` |
+| 10 | Comentarios desactualizados | **Reales** (todos) | Ver la lista de abajo. No se encontró ningún sitio que confíe en `X-User-Id` escrito por el cliente: Admin lo lee de la respuesta de Usuarios y el Gateway lo borra en todas las rutas |
+| 11 | `horarios` (RF-27) no cuenta apuestas de torneo | **No es bug**: es decisión documentada | `hu2-22-horarios-participacion.md` las excluye a propósito (se pagan en fichas, `horarios` mide tokens). Solo el comentario de `horarios.py` está desactualizado |
 
-- El Gateway (`rutas.conf`) solo manda `/api/ws` al Motor, y el Orquestador no
-  tiene `/mercados` ni `/apuestas`. Las llamadas del front del P1
-  (`/api/motor/...`, `/api/pagos/...`: `mercados/api.ts`, `apuestas/api.js` y
-  las tarjetas de salud de `/estado`) caen en el Orquestador y deberían
-  responder 404. Además el Motor ya no lee la cookie. Esto se dedujo de la
-  configuración y no se probó corriendo. Si se confirma, `Admin.tsx` y
-  `MercadoJugador` no funcionan detrás del Gateway, lo que pesa a favor de
-  retirarlos (§1.2).
-- Por el mismo flujo, el Motor sigue escribiendo en MongoDB (`mercados`,
-  `apuestas_contexto`), contra la regla de que el Ingestor es el único que
-  escribe (RNF-18).
+### Encontrados durante la verificación
 
-### Desarrollo local del front
+| # | Problema | Cómo se verificó |
+|---|---|---|
+| 12 | El bloqueo progresivo del login se salta con peticiones concurrentes | 60 intentos fallidos simultáneos contra la cuenta admin por `/api/admin/login` (sin límite del Gateway, ver 5): los 60 respondieron 401 y el contador quedó en 4. `services/usuarios/app/services/auth.py:88-96` lee y suma `failed_login_attempts` sin bloquear la fila (`SELECT ... FOR UPDATE` o `UPDATE ... SET x = x + 1`) |
+| 13 | Con la cuenta bloqueada, Admin responde **502** en vez de 429 | Intentos seguidos por `/api/admin/login`: `502 {"detail":"Error en Usuarios (429)"}`. `services/admin/app/sesion.py:90-95` solo traduce el 401; cualquier otro código lo convierte en 502 |
 
-- `vite.config.ts` apunta `/api/pagos` y `/api/motor` a `localhost:8000` y
-  `localhost:8080`, que compose ya no publica. `PROXY_GATEWAY` por defecto es
-  `http://localhost:80`, que hoy responde 301 a HTTPS.
-- `services/front/server/servidor.mjs` usa `http://gateway:80` por defecto
-  (compose le pasa `http://gateway:8080`, así que solo afecta fuera de compose).
+### Comentarios y textos desactualizados (10)
 
-### Configuración y datos
-
-- Usuarios crea las tablas con `create_all`, sin migraciones: una base anterior
-  al escenario 5 no tiene `failed_login_attempts` ni `locked_until` y el login
-  falla hasta recrear el volumen.
-- `EVENT_INITIAL_CHIPS`, `EVENT_COMMISSION_PCT` y `EVENT_MIN_WAGER_PCT` se le
-  pasan al Motor pero no a Pagos y no están en `.env.example`. El Motor valida
-  `EVENT_COMMISSION_PCT` pero no lo usa.
-- Falta en el Motor `GET /internal/torneos/{evento_id}/jugadores/{user_id}`:
-  la página del jugador con torneo activo muestra fichas y puesto nulos (ver
-  §5 de `orquestador-api.md`).
-- `/api/admin/login` no tiene `limit_req` en el Gateway (los otros límites del
-  escenario 5 sí están).
-
-### Comentarios y textos desactualizados en el código
-
-- `services/motor/internal/health/health.go`: `GET /` responde
-  "Motor de apuestas - Prototipo 1".
-- `services/motor/internal/liquidacion/*.go`: citan `ingest/replay.go`, que ya
-  no existe.
-- `services/orquestador/internal/pagina/pagina.go` y
-  `services/pagos/app/routers/eventos.py`: mencionan `X-User-Id` / `X-User-Rol`,
-  reemplazados por `X-User-Token`.
-- `services/usuarios/app/core/session.py` y `config.py`: dicen que la cookie no
-  es `Secure` en la demo local, pero compose pone `SESSION_COOKIE_SECURE=true`.
-- `services/pagos/app/schemas/consultas.py`: dice "HU2-18 aún no existe".
-- `services/pagos/app/services/horarios.py`: dice que las apuestas de torneo no
-  se guardan en Pagos, pero ya se guardan en `bets` (`mode = torneo`). Queda por
-  decidir si `horarios` (RF-27) debe contarlas.
-- Front: los comentarios de `api/config.ts` y `.env.example` dicen que compose
-  inyecta `VITE_*` (ya no); `App.tsx` no lista `/eventos`;
-  `auth/usuariosPrueba.ts` menciona Pagos; `dinamicas/api.ts` dice que una ruta
-  que ya existe "no existe todavía".
+- `services/motor/internal/liquidacion/liquidacion.go` y `mongo.go`: citan
+  `ingest/replay.go`, que ya no existe.
+- `services/orquestador/internal/pagina/pagina.go:7` y
+  `services/pagos/app/routers/eventos.py:11`: mencionan `X-User-Id` /
+  `X-User-Rol`, reemplazados por `X-User-Token`.
+- `services/usuarios/app/core/session.py:10` y `services/usuarios/app/config.py:31`:
+  dicen que la cookie no es `Secure` en la demo local, pero compose pone
+  `SESSION_COOKIE_SECURE=true`.
+- `services/pagos/app/schemas/consultas.py:3`: dice "HU2-18 aún no existe".
+- `services/pagos/app/services/horarios.py:3`: dice que las apuestas de torneo
+  no se guardan en Pagos, pero ya se guardan en `bets` (`mode = torneo`).
+- `docker-compose.yml` (Motor): dice que los `EVENT_*` son "los mismos nombres que
+  usa Pagos", pero a Pagos no se le pasan.
+- Front: `api/config.ts` y `.env.example` dicen que compose inyecta `VITE_*`
+  (no hay `args` ni `ARG`); `App.tsx` no lista `/eventos`;
+  `auth/usuariosPrueba.ts` menciona Pagos; `dinamicas/api.ts:21` dice que
+  `GET /api/eventos/{id}` no existe, pero el Orquestador ya la sirve.
 - `services/gateway/nginx.conf`: el encabezado no lista `endurecimiento.conf`.
