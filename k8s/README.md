@@ -20,19 +20,21 @@ El balanceo con `upstream` de Nginx viene del Laboratorio 7.
 | Probes | `readinessProbe` y `livenessProbe` contra el `/health` que ya existe, en el puerto de la tabla. Las bases usan el mismo comando del `healthcheck` del compose |
 | Secretos | Ninguna imagen ni ningún YAML del repo lleva secretos. Van en Secrets que crea `scripts/k8s-secretos.sh` (T4-03, William) |
 | Variables no secretas | ConfigMap del mismo script (T4-03) o `env:` en el Deployment, copiando los valores del compose |
+| Nodo caído | Todo Deployment de aplicación lleva `tolerations` de `tolerationSeconds: 30` para `node.kubernetes.io/not-ready` y `node.kubernetes.io/unreachable` (sin esto Kubernetes espera 5 minutos y el C3 no se ve como en el Laboratorio 8) |
+| Réplicas repartidas | Los Deployments con más de una réplica llevan el `podAntiAffinity` *preferred* del Laboratorio 8 (sección 6.1), con `topologyKey: kubernetes.io/hostname` |
 
 ## 2. Servicios, puertos y dueños
 
 | Servicio (= nombre del Service y `app`) | Puerto | Tipo de objeto | Carpeta | Dueño |
 |---|---|---|---|---|
-| `gateway` | 80, 443 y 8080 (interno) | Deployment | `apps/gateway/` | Misael |
+| `gateway` | 80, 443 (`LoadBalancer`); 8080 en el Service `gateway-interno` | Deployment, 1 réplica en el nodo servidor | `apps/gateway/` | Misael |
 | `front` | 3000 | Deployment | `apps/front/` | Misael |
 | `orquestador` | 8081 | Deployment | `apps/orquestador/` | Misael |
 | `usuarios` | 8001 | Deployment | `apps/usuarios/` | Misael |
 | `admin` | 8003 | Deployment | `apps/admin/` | Misael |
 | `motor` | 8080 | Deployment, 1 réplica | `apps/motor/` | Misael |
 | `ingestor` | 8002 | Deployment, 1 réplica | `apps/ingestor/` | Misael |
-| `pagos` | 8000 | Deployment (1 réplica en el "antes", 3 en el C1) | `apps/pagos/` | Guillermo |
+| `pagos` | 8000 | Deployment (1 réplica en `p4/k8s-pagos`, 3 en el C1) | `apps/pagos/` | Guillermo |
 | `pagos-consumer` | sin puerto (no lleva Service) | Deployment, 1 réplica | `apps/pagos/` | Guillermo |
 | `postgres-pagos` | 5432 | StatefulSet | `apps/pagos/` | Guillermo |
 | `postgres-usuarios` | 5432 | StatefulSet | `datos/` | Tomás |
@@ -42,7 +44,7 @@ El balanceo con `upstream` de Nginx viene del Laboratorio 7.
 
 Notas:
 
-- El puerto 8080 del Gateway es interno: lo usan el SSR del Front (`GATEWAY_URL: http://gateway:8080`) y el healthcheck. Va en el Service del Gateway, pero no se expone fuera del cluster.
+- El puerto 8080 del Gateway es interno: lo usan el SSR del Front y el healthcheck. Va en `gateway-interno` (sección 3), no en el Service publicado.
 - El Motor y el Ingestor se quedan con una réplica (roadmap, "Decisiones ya tomadas").
 - La CLI (`cli`, perfil del compose) **no se despliega**: se sigue corriendo a mano contra `https://<gateway>/api/admin`.
 - El panel de RabbitMQ (15672) no va en el Service. El escenario 3 del P3 comprueba que el Gateway no lo alcanza.
@@ -62,13 +64,12 @@ Los escribe Misael junto con el Service normal, en la carpeta del servicio. El n
 
 **Exposición.** Solo el Gateway es alcanzable desde fuera del cluster (escenario 2 del P3). Todos los demás Services son `ClusterIP`.
 
-> **Pendiente: tipo de Service del Gateway.** El roadmap dice "solo el Gateway tiene NodePort", como el Service del
-> Laboratorio 8 (`nodePort: 30080`). Pero un NodePort solo admite puertos entre 30000 y 32767, y hoy
-> `nginx.conf` redirige el 80 con `return 301 https://$host$request_uri` (sin puerto). Con un NodePort
-> la redirección del escenario 1 apuntaría al 443, donde no hay nadie, y `curl https://localhost` dejaría de funcionar.
-> Hay que decidirlo antes de que Misael escriba `apps/gateway/`: o NodePort ajustando la redirección y la
-> evidencia del escenario 1, o un Service que publique el 80 y el 443 (para eso se instala k3s con `--disable traefik`).
-> Mientras tanto se usa NodePort con `nodePort: 30080` (80) y `30443` (443).
+El Service del Gateway (decisiones 5 y 6 del roadmap):
+
+- `type: LoadBalancer`, con los puertos 80 y 443. El ServiceLB que trae k3s los publica en el nodo; por eso k3s se instala con `--disable traefik`, para que Traefik no los ocupe. El 8080 interno (HTTP plano) va en un Service `ClusterIP` aparte, `gateway-interno`, porque si fuera en el `LoadBalancer` quedaría publicado en el nodo y rompería los escenarios 1 y 2. Es la única excepción a "mismo nombre que el compose": el Deployment del Front pone `GATEWAY_URL: http://gateway-interno:8080` (solo cambia la variable, no el código).
+- `externalTrafficPolicy: Local`: el Gateway ve la IP real del cliente, que necesita el rate limiting del escenario 5.
+- 1 réplica, fijada al nodo servidor con `nodeSelector: {kubernetes.io/hostname: <servidor>}`. Se entra por `https://<IP del servidor>`, y la redirección 80 → 443 de `nginx.conf` funciona sin cambios.
+- La configuración de Nginx (`services/gateway/*.conf`) se monta desde un ConfigMap generado con `kubectl create configmap --from-file`. Los `.conf` del repo siguen siendo la fuente.
 
 ## 4. Carpetas
 
@@ -93,8 +94,9 @@ Un archivo por objeto, con nombre `<tipo>.yaml`: `deployment.yaml`, `service.yam
 
 Con varios nodos, cada uno descarga las imágenes propias de PoleBet desde un registro, y ninguna imagen lleva secretos.
 
-> **Pendiente (decisión 5 del roadmap): GitHub Container Registry o Docker Hub.** Cuando se decida, se escribe aquí
-> el prefijo de las imágenes. El script de T4-04 (Misael) construye y publica las imágenes con ese prefijo.
+Registro: **Docker Hub**, como en el Laboratorio 8. Repositorios públicos `<cuenta>/polebet-<servicio>:p4`, en una cuenta del equipo
+que crea Misael; el script de T4-04 construye y publica las ocho imágenes que se despliegan. Pagos y Pagos-consumer
+usan la misma imagen (`polebet-pagos`).
 
 ## 6. Cómo se aplica
 
@@ -115,19 +117,17 @@ Para no repetir `-n polebet`: `kubectl config set-context --current --namespace=
 
 ## 7. Ramas, merges y evidencia
 
-Una rama por escenario a partir de `main`, y este orden de merge (T4-12):
+Una rama por escenario a partir de `main`, en dos tandas (T4-12a y T4-12b del roadmap):
 
-1. `p4/k8s-base` (Tomás): cluster, datos y NetworkPolicy.
-2. `p4/k8s-apps` (Misael), con el Service Discovery.
-3. `p4/replicacion-pagos` (Guillermo).
-4. `p4/load-balancer` (Michael).
-5. `p4/circuit-breaker` (William). Es código, así que puede entrar antes si está listo.
-6. `p4/interoperabilidad` (Iván). Es independiente.
-7. `p4/service-mesh` (Daniel), de último: toca todos los Deployments y las NetworkPolicy.
+- **Tanda 1 (mié 9 – jue 10):** `p4/k8s-base` (Tomás), `p4/k8s-apps` (Misael), `p4/k8s-pagos` (Guillermo, Pagos con 1 réplica).
+  Con eso el sistema completo corre en Kubernetes, y desde ese `main` salen las ramas de la tanda 2.
+- **Tanda 2 (vie 11):** `p4/replicacion-pagos` (Guillermo), `p4/load-balancer` (Michael), `p4/circuit-breaker` (William),
+  `p4/interoperabilidad` (Iván) y, de último, `p4/service-mesh` (Daniel).
 
-Después del paso 7 se repite la verificación de seguridad (T4-13).
+Después de cada merge, los dueños de los escenarios de seguridad afectados los vuelven a comprobar (T4-13.1 a T4-13.5).
 
-Las evidencias van en `documentation/prototipo4/<escenario>/antes` y `/despues`. Cada carpeta lleva un `README.md`
+Las evidencias van en `documentation/prototipo4/<escenario>/antes` y `/despues` (los nombres de carpeta están en el roadmap;
+la seguridad va en `documentation/prototipo4/seguridad/s<N>-<escenario>/`). Cada carpeta lleva un `README.md`
 con los comandos exactos, y las salidas de las pruebas de carga van en JSON junto a las capturas.
 
 ## 8. Línea base del P3
@@ -136,4 +136,4 @@ El tag `p3-final` marca el último estado del P3 (merge del PR #60), antes de la
 Es la referencia para volver a correr los escenarios del P3 en Kubernetes y comparar:
 
 - **Seguridad:** los cinco escenarios (`documentation/prototipo3/` y la sección 4.1 de `p3_2e`).
-- **Desempeño:** las pruebas del P3, tanto las de k6 (`scripts/*.js`, `resultados/`) como las de JMeter.
+- **Desempeño:** no se repite el análisis del P3 (JMeter). La prueba de desempeño del P4 es la del D1, con k6.
