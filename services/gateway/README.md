@@ -25,7 +25,7 @@ Gateway). Es el único servicio con puertos publicados al host.
 `certs/` (en `.gitignore`) lo llena `scripts/generar-certs.sh --forzar` (T3-06; en
 Windows, desde Git Bash): una CA local (`ca.crt`, `ca.key`) que firma el certificado
 del Gateway (`polebet.crt`, `polebet.key`; EC P-256, SAN `localhost`, `gateway`,
-`127.0.0.1`, 365 días). Al Gateway **solo** se le montan `polebet.crt` y `polebet.key`
+`gateway.polebet.svc.cluster.local`, `127.0.0.1` y las IPs de `CERT_IPS`, 365 días). Al Gateway **solo** se le montan `polebet.crt` y `polebet.key`
 en `/etc/nginx/certs` (dos binds de solo lectura): `ca.key` no entra al contenedor.
 Los clientes confían en `ca.crt`.
 

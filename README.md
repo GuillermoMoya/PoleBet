@@ -87,7 +87,9 @@ ellos el Orquestador, el Motor, Usuarios y Pagos no arrancan).
 El Gateway solo atiende HTTPS (escenario 1). Sus certificados no se suben al
 repo: `scripts/generar-certs.sh` crea en `services/gateway/certs/` una CA local
 (`ca.crt`) y el certificado del Gateway firmado por ella, válido para
-`localhost`, `127.0.0.1` y `gateway`. Sin ellos Nginx no arranca. Los clientes
+`localhost`, `127.0.0.1`, `gateway` y `gateway.polebet.svc.cluster.local` (su nombre en el
+cluster del P4). Para entrar por la IP de un nodo del cluster, esa IP se agrega con
+`CERT_IPS="<ip> <ip>" scripts/generar-certs.sh --forzar`. Sin ellos Nginx no arranca. Los clientes
 confían en el Gateway con `ca.crt` (`curl --cacert`, la CLI con `--ca` o
 `POLEBET_CA_CERT`, o importándola en el navegador). Al Gateway solo se le montan
 `polebet.crt` y `polebet.key`: la llave de la CA (`ca.key`) no entra a ningún
