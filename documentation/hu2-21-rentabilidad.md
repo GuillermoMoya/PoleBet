@@ -20,10 +20,10 @@ competir con el juego en vivo.
 | --- | --- |
 | RF-26 | Rentabilidad por tipo (estática/dinámica) y por plantilla: cantidad, % de acierto, apostado, ganancia neta, multiplicador promedio, y ranking de las N plantillas con más/menos ganancia y cuántas veces se generó cada una |
 | RF-30 (parte Pagos) | El consumidor toma las consultas de a una (prefetch 1) y responde por una cola de respuesta con `correlation_id` |
-| RF-29 (parcial) | La consulta acepta filtros por evento, rango de fechas, tipo y plantilla |
+| RF-29 (parcial) | La consulta acepta filtros por evento, rango de fechas, tipo y plantilla; `modo` no aplica (Admin lo devuelve en `filtros_no_aplicados`) |
 
-Componente: Pagos (consumidor AMQP + consulta SQL). El publicador (Admin) y la
-CLI son de otras historias (ver fronteras).
+Componente: Pagos (consumidor AMQP + consulta SQL). El publicador (Admin,
+HU2-18) y la CLI (HU2-17) son de otras historias (ver fronteras).
 
 ## Fronteras con el equipo
 
@@ -35,24 +35,25 @@ CLI (William) ─▶ Admin (Iván, HU2-18) ─[cola admin.consultas]─▶ consu
 CLI ◀── Admin ◀─[cola reply_to, correlation_id]────────────── respuesta ┘
 ```
 
+La CLI llega a Admin por HTTPS a través del Gateway (`/api/admin/`, P3 escenario 2).
+
 De esa cadena, **esta HU implementa solo el consumidor de Pagos**: tomar la
 consulta, calcular la rentabilidad y responder. El publicador en Admin (HU2-18)
 y la CLI (HU2-17) son de Iván y William.
 
-Como HU2-18 todavía no existe en el repositorio (no hay código AMQP en ninguna
-rama), **esta HU define el contrato del Broker** (nombres de colas y formato de
-los mensajes) y lo deja documentado aquí y en `app/schemas/consultas.py`. Si
-Iván elige otro formato, se ajusta solo en `app/consumer.py` y
-`app/schemas/consultas.py`; la consulta SQL no cambia.
+Cuando se hizo esta HU, HU2-18 no existía todavía, así que **esta HU definió el
+contrato del Broker** (nombres de colas y formato de los mensajes), documentado
+aquí y en `app/schemas/consultas.py`. Admin (`services/admin/app/main.py`) lo usa
+tal cual: publica en `admin.consultas` y traduce sus filtros a los de Pagos.
 
 Decisiones de frontera acordadas con el equipo:
 
 1. Esta HU **no toca `services/admin`** (territorio de Iván); solo el consumidor
    de Pagos.
 2. Se añade la dependencia **`pika`** a `services/pagos/requirements.txt`.
-3. Se reemplaza el `command` placeholder del servicio `pagos-consumer` en
-   `docker-compose.yml` por `python -m app.consumer` (una línea, en la sección
-   ya reservada para esto).
+3. El servicio `pagos-consumer` de `docker-compose.yml` corre
+   `python -m app.consumer` (misma imagen que Pagos, redes `broker` y
+   `datos_pagos`, sin tokens de servicio).
 
 ## Contrato del Broker (lo define esta HU)
 
@@ -134,10 +135,9 @@ arranque de los contenedores.
 ## Decisiones
 
 1. **Solo el consumidor de Pagos.** El publicador (Admin) y la CLI son de HU2-18
-   y HU2-17. Esta HU entrega su parte y define el contrato de colas para
-   integrar cuando exista HU2-18.
+   y HU2-17. Esta HU entrega su parte y el contrato de colas.
 2. **Contrato del Broker definido aquí.** No había código AMQP en el repo;
-   definirlo desde Pagos desbloquea el trabajo y queda documentado para Iván.
+   definirlo desde Pagos desbloqueó el trabajo y Admin lo adoptó.
 3. **`pika` (AMQP síncrono).** El consumidor es un proceso aparte y bloqueante
    (patrón consumidor), para el que `pika` encaja mejor que una librería async.
 4. **Ganancia solo en tokens (individual).** Ver "Alcance de la ganancia".
@@ -149,7 +149,7 @@ arranque de los contenedores.
 ## Pruebas ejecutadas
 
 En `services/pagos`, con `python:3.12-slim` y un `postgres:17-alpine` desechable:
-`pytest` → **49 pasan** (las nuevas de esta HU incluidas).
+`pytest` → **49 pasan** al cerrar la HU (las nuevas de esta HU incluidas).
 
 - `test_rentabilidad.py`: agregación por tipo y plantilla con ganancia neta;
   las apuestas de torneo no cuentan en la ganancia; las `pending` y los mercados
@@ -163,22 +163,29 @@ En `services/pagos`, con `python:3.12-slim` y un `postgres:17-alpine` desechable
 Verificación adicional: el consumidor importa y declara la cola correctamente
 con `pika` instalado (`import app.consumer` OK, cola `admin.consultas`).
 
-**No ejecutado:** la prueba end-to-end contra un RabbitMQ real (publicar y
-recibir la respuesta) no se pudo correr en este entorno: la imagen
-`rabbitmq:3.13-management-alpine` falló al arrancar por un problema de permisos
-del `.erlang.cookie` en Docker Desktop (Windows), ajeno a esta HU. Queda para la
-integración conjunta con Docker Compose, donde RabbitMQ ya corre.
+**No ejecutado al cerrar la HU:** la prueba end-to-end contra un RabbitMQ real
+no se pudo correr en ese entorno (la imagen `rabbitmq:3.13-management-alpine`
+falló al arrancar por permisos del `.erlang.cookie` en Docker Desktop, Windows).
+Hoy el flujo completo se prueba con el stack: ver "Probar a mano".
 
 ## Límites conocidos
 
-- El flujo completo (CLI → Admin → Broker → Pagos → Admin → CLI) necesita HU2-18
-  (Admin, Iván) y HU2-17 (CLI, William). Esta HU entrega y prueba el extremo de
-  Pagos contra el contrato de colas documentado.
 - La ganancia se mide sobre apuestas individuales resueltas; las `pending` no
   entran (todavía no tienen resultado).
 - El `top_n` del ranking tiene tope 100 para no devolver respuestas enormes.
-- Si Admin publica con otro formato de mensaje, se ajusta `app/consumer.py` y
-  `app/schemas/consultas.py`; la consulta SQL no cambia.
+- No filtra por `modo`: si llega en los filtros, Pagos responde
+  `filtros_invalidos`; por eso Admin no lo manda en esta consulta.
+
+## Probar a mano
+
+Con el stack arriba. Admin está detrás del Gateway (P3, escenario 2) y exige el
+token de un administrador; cómo obtenerlo en `$AUTH` (y `$CA`) está en
+[`../services/admin/README.md`](../services/admin/README.md#rutas).
+
+```bash
+curl -s --cacert $CA -X POST https://localhost/api/admin/consultas -H "$AUTH" -H 'Content-Type: application/json' \
+  -d '{"query":"rentabilidad","params":{"tipo_apuesta":"estatica","top_n":5}}'
+```
 
 ## Requisitos de referencia
 

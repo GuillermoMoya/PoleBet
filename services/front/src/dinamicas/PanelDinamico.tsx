@@ -18,8 +18,7 @@ import {
 } from "../api/tipos";
 import { useWs } from "../api/WsContexto";
 import { useBilletera } from "../billetera/BilleteraContexto";
-import { formatoReloj, segundosHasta } from "../mercados/mercado";
-import { useRelojServidor } from "../mercados/useMercado";
+import { formatoReloj, segundosHasta, useRelojServidor } from "../reloj/reloj";
 import { apostar, obtenerMiApuesta } from "./api";
 import { bloqueaElMercado, claveParaIntento, mensajeErrorApuesta, textoApuesta, textoMiApuesta, type ClaveIntento } from "./apuesta";
 import { faseDinamica, pagoSiAcierta, TEXTO_FASE_DINAMICA, validarMonto, type FaseDinamica } from "./dinamico";
@@ -92,7 +91,7 @@ function MercadoDinamico({ mercado, modo }: Props) {
     return () => control.abort();
   }, [mercado.market_id]);
 
-  // El de otro mercado (o el del P1, sin modo) se ignora. El saldo del header
+  // El de otro mercado (o uno sin modo) se ignora. El saldo del header
   // lo recarga RecargaPorResultado.
   useEffect(
     () =>

@@ -8,7 +8,8 @@ Solo para servicios (header X-Internal-Service-Token):
   POST /internal/events/{event_id}/start                Motor: largada; cierra inscripciones y devuelve si faltan jugadores
   GET  /internal/events/{event_id}/pendientes           Motor: ¿queda algo sin liquidar antes de cerrar el torneo? (HU2-12)
 
-El rol (player/admin) lo valida el Orquestador con X-User-Rol; Pagos no.
+El rol (player/admin) lo valida el Orquestador con la identidad firmada
+(X-User-Token); Pagos no.
 El token de servicio lo exige la dependencia ServicioInterno del router.
 """
 import uuid

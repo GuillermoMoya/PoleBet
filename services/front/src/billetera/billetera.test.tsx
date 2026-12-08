@@ -11,7 +11,7 @@ import { USUARIOS_SIMULADOS } from "../auth/usuariosPrueba";
 import { validarMonto } from "./api";
 
 // ---------------------------------------------------------------------------
-// Backend simulado: responde segun "METODO /ruta" (sin el prefijo /api o /api/pagos). Una ruta puede tener una
+// Backend simulado: responde segun "METODO /ruta" (sin el prefijo /api). Una ruta puede tener una
 // lista de respuestas, que se entregan en orden (para simular reintentos).
 // ---------------------------------------------------------------------------
 type Respuesta = { status: number; body?: unknown } | Error | Promise<{ status: number; body?: unknown }>;
@@ -21,7 +21,7 @@ let fetchMock: ReturnType<typeof vi.fn>;
 beforeEach(() => {
   rutas = {};
   fetchMock = vi.fn(async (url: string, init?: RequestInit) => {
-    const clave = `${init?.method ?? "GET"} ${url.replace(/^\/api(\/pagos)?/, "")}`;
+    const clave = `${init?.method ?? "GET"} ${url.replace(/^\/api/, "")}`;
     const definida = rutas[clave];
     let r = (Array.isArray(definida) ? definida.shift() : definida) ?? { status: 404, body: {} };
     r = await r;
@@ -84,7 +84,7 @@ describe("HU-03 · ver el saldo", () => {
   it("el admin no tiene billetera: no se le pide el saldo a Pagos", async () => {
     abrir("/admin", USUARIOS_SIMULADOS.admin);
 
-    await screen.findByRole("heading", { name: "Admin (herramienta de prueba)" });
+    await screen.findByRole("heading", { name: "Administración" });
     expect(fetchMock.mock.calls.some(([url]) => String(url).includes("/billetera"))).toBe(false);
   });
 });

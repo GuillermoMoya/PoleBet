@@ -4,21 +4,32 @@ Dueño: **Tomás**. Componente: **Motor (Gestor de mercados estáticos)** + Pago
 
 ## Qué hace
 
-El Gestor de estáticas es un worker del Motor que vigila las simulaciones en
-MongoDB (que escribe el Ingestor, solo lectura — RNF-18) y orquesta el ciclo
-de vida del evento y sus mercados estáticos contra Pagos (REST interno):
+El Gestor de estáticas es un worker del Motor que vigila cada 1 s la
+simulación más reciente en MongoDB (que escribe el Ingestor, solo lectura —
+RNF-18) y orquesta el ciclo de vida del evento y sus mercados estáticos contra
+Pagos (REST interno):
 
-1. **Simulación `programada`** → crea el evento en Pagos (`POST /internal/events`)
-   y abre el/los mercado(s) estático(s) del catálogo (`POST /internal/markets`
-   con `status: abierto`), cada opción con su multiplicador.
+1. **En cuanto existe la simulación** (normalmente `programada`) → crea el evento
+   en Pagos (`POST /internal/events`) y abre el/los mercado(s) estático(s) del
+   catálogo (`POST /internal/markets` con `status: abierto`), cada opción con su
+   multiplicador. Si el Motor ve la simulación cuando ya largó, el mercado se
+   crea `programado` y la fase 2 lo cierra: nadie apuesta tarde.
 2. **Largada (simulación `en_curso`)** → cierra los mercados estáticos
    (`POST /internal/markets/{id}/close`) y las inscripciones
    (`POST /internal/events/{id}/start`); con los jugadores que devuelve `start`,
    inicializa las fichas del torneo (HU2-11, `fichas.InicializarTorneo`).
 3. **Fin de carrera (simulación `finalizada`)** → resuelve cada estática
    (`POST /internal/markets/{id}/resolve` con la opción ganadora leída de los
-   datos reales de la carrera). El worker de HU2-10 (`liquidar/`) paga las
-   apuestas individuales; este Gestor no paga.
+   datos reales de la carrera). Si no hay un ganador claro, reintenta en el
+   siguiente tick. El worker de HU2-10 (`liquidar/`) paga las apuestas
+   individuales; este Gestor no paga.
+   - **Simulación `fallida`:** no hay resultado fiable; la estática queda
+     cerrada y sin resolver (no se paga nada).
+4. **Torneo cancelado** (`start` no devolvió jugadores, <4 inscritos) → con la
+   carrera terminada, finaliza el evento en Pagos
+   (`POST /internal/events/{id}/close` con `players` vacío y
+   `Idempotency-Key: event-close:{id}`), sin reparto. Los torneos activos los
+   cierra HU2-12 (`internal/cierre`).
 
 Todo se decide con el **tiempo de carrera** / el estado de la simulación, no
 con la hora real (RNF-19). El ciclo es idempotente (RNF-12/20): reprocesar la
@@ -30,7 +41,8 @@ por `event_id` / `market_id` y el Motor los deriva determinísticamente.
 - `event_id` en Pagos = **`_id` de la simulación** en Mongo (ya es UUID). Así el
   Gestor de dinámicas (HU2-08) cuelga sus mercados del mismo evento sin que nos
   pasemos el id. Se usa en formato UUID canónico (minúsculas, con guiones).
-- `race_key` del evento = **`carrera_id`** de la simulación (p. ej. `2024_monza`).
+- `race_key` del evento = **`carrera_id`** de la simulación (el `session_key` de
+  OpenF1 que descargó el Ingestor, p. ej. `9165`).
 - `market_id` de una estática = `uuidV5(espacio, "{event_id}|estatica|{template}")`,
   determinista para que un reinicio no duplique mercados.
 
@@ -66,10 +78,9 @@ Sigue el patrón de `dinamicas/` (HU2-08):
 | `uuid.go` | `uuidV5` para `event_id`/`market_id` deterministas |
 | `catalogo.go` | multiplicadores por tramo + arma opciones "ganador" (puro) |
 | `resolver.go` | ganador = último `position==1` (puro) |
-| `gestor.go` | máquina de estados: estado de simulación → acciones (puro) |
 | `pagos.go` | cliente REST: crear evento + crear/cerrar/resolver mercado |
-| `mongo.go` | lee simulación, pilotos y eventos `posicion` (solo lectura) |
-| `worker.go` | bucle `Run(ctx)`: aplica las acciones; llama a fichas al largar |
+| `mongo.go` | lee la simulación más reciente (por `creada_en`), los pilotos y los eventos `posicion` (solo lectura) |
+| `worker.go` | bucle `Run(ctx)` cada 1 s: fases abrir → largar → resolver → finalizar (torneo cancelado) según el estado de la simulación; llama a fichas al largar |
 
 ## Fronteras con otras HU
 

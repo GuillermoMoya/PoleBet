@@ -118,10 +118,10 @@ func TestEnviarASoloLlegaAlUsuario(t *testing.T) {
 
 	// El otro usuario no debe recibir el resultado: el siguiente mensaje que
 	// le llega es la difusion.
-	if err := hub.Difundir(Mensaje{Type: TipoMercadoAbierto}); err != nil {
+	if err := hub.Difundir(Mensaje{Type: TipoMercadoDinamico}); err != nil {
 		t.Fatal(err)
 	}
-	if m := leer(t, otro); m.Type != TipoMercadoAbierto {
+	if m := leer(t, otro); m.Type != TipoMercadoDinamico {
 		t.Errorf("el usuario 8 recibio %q", m.Type)
 	}
 }

@@ -11,7 +11,7 @@ import { ClienteWs, type SocketLike } from "../api/ws";
 import App from "../App";
 import { AuthProvider } from "../auth/AuthContext";
 import { USUARIOS_SIMULADOS } from "../auth/usuariosPrueba";
-import { formatoReloj, segundosHasta } from "../mercados/mercado";
+import { formatoReloj, segundosHasta } from "../reloj/reloj";
 import { bloqueaElMercado, claveParaIntento, mensajeErrorApuesta, textoApuesta, textoMiApuesta } from "./apuesta";
 import { ajustarMonto, esMensajeDinamico, faseDinamica, pagoSiAcierta, siguienteMercado, validarMonto } from "./dinamico";
 import { modoPrevisto, unidad } from "./modo";

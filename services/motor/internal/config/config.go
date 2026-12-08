@@ -41,7 +41,7 @@ type Config struct {
 	// HU2-09: tope por apuesta individual en tokens (MAX_APUESTA_INDIVIDUAL).
 	MaxApuestaIndividual int64
 
-	// Ciclo del mercado (RF-07, RF-09, RNF-05).
+	// Ventanas de apuesta y observacion de los mercados dinamicos (HU2-08).
 	VentanaApuestas    time.Duration
 	VentanaObservacion time.Duration
 
@@ -50,10 +50,9 @@ type Config struct {
 	// queda deshabilitado y el resto del motor funciona igual.
 	RedisURL string
 	// Parametros del torneo que no viven en el modelo de datos sino en
-	// configuracion (acordado con HU2-06): fichas iniciales, comision y el
-	// minimo apostado para ser elegible al reparto.
+	// configuracion (acordado con HU2-06): fichas iniciales y el minimo
+	// apostado para ser elegible al reparto. La comision la aplica Pagos.
 	FichasIniciales int64
-	ComisionPct     float64
 	MinApostadoPct  float64
 }
 
@@ -117,9 +116,6 @@ func desde(getenv func(string) string) (Config, error) {
 	// tentativos del enunciado; se leen aqui para no esparcir numeros magicos.
 	cfg.RedisURL = strings.TrimSpace(getenv("REDIS_URL"))
 	if cfg.FichasIniciales, err = enteroPos(getenv, "EVENT_INITIAL_CHIPS", 1000); err != nil {
-		return Config{}, err
-	}
-	if cfg.ComisionPct, err = porcentaje(getenv, "EVENT_COMMISSION_PCT", 10); err != nil {
 		return Config{}, err
 	}
 	if cfg.MinApostadoPct, err = porcentaje(getenv, "EVENT_MIN_WAGER_PCT", 50); err != nil {

@@ -3,7 +3,8 @@
 // El panel solo da por resuelta la apuesta cuando llega el "resultado_apuesta"
 // del servidor (worker de liquidar del motor): winning_option dice que opcion
 // gano el mercado, pero el pago, el saldo y el puesto los confirma Pagos.
-// El payload del P1 (con puntos) no pasa este validador ni al reves.
+// Un payload sin modo individual/torneo (p. ej. el del P1, con puntos) no
+// pasa este validador.
 
 import type { MiApuesta, ResultadoDinamico } from "../api/tipos";
 

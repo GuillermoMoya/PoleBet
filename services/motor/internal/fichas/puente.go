@@ -3,10 +3,9 @@ package fichas
 import "context"
 
 // LiquidacionTorneo es el resultado de liquidar una apuesta de torneo: lo que
-// el worker de liquidacion necesita para notificar al jugador (RF-17). Este
-// paquete NO importa el paquete liquidacion (evita un ciclo); el adaptador que
-// cumple liquidacion.LiquidadorTorneo se arma en main.go a partir de estos
-// datos.
+// el worker de HU2-10 (paquete liquidar) necesita para notificar al jugador
+// (RF-17). Este paquete no importa liquidar; el adaptador que cumple
+// liquidar.Fichas se arma en main.go a partir de estos datos.
 type LiquidacionTorneo struct {
 	FichasGanadas int64
 	FichasTotal   int64
@@ -62,13 +61,37 @@ func (a *Almacen) puestoDe(ctx context.Context, eventoID, usuarioID string) (int
 	if err != nil {
 		return 0, err
 	}
-	// Reusa la logica de puestos del ranking (ConstruirRanking); los
-	// parametros de fichas/min/botin no afectan el puesto.
+	_, puesto, _ := a.ubicar(eventoID, estados, usuarioID)
+	return puesto, nil
+}
+
+// Jugador devuelve el estado y el puesto de un inscrito, leidos de una sola
+// foto de Redis (lo consulta la pagina del usuario por el Orquestador).
+// ok=false si el torneo no esta en Redis o el usuario no se inscribio.
+//
+// Usa Estados y no EstadoDe: EstadoDe recalcula y agregaria al ranking a
+// quien no esta inscrito.
+func (a *Almacen) Jugador(ctx context.Context, eventoID, usuarioID string) (Estado, int, bool, error) {
+	if eventoID == "" || usuarioID == "" {
+		return Estado{}, 0, false, ErrPeticionInvalida
+	}
+	estados, err := a.store.Estados(ctx, eventoID)
+	if err != nil {
+		return Estado{}, 0, false, err
+	}
+	e, puesto, ok := a.ubicar(eventoID, estados, usuarioID)
+	return e, puesto, ok, nil
+}
+
+// ubicar busca al usuario en el ranking armado con estados. Reusa la logica
+// de puestos de ConstruirRanking (con empates); los parametros de
+// fichas/min/botin no afectan el puesto.
+func (a *Almacen) ubicar(eventoID string, estados []Estado, usuarioID string) (Estado, int, bool) {
 	r := ConstruirRanking(eventoID, estados, 1, 0, 0, a.ahora())
 	for _, f := range r.Filas {
 		if f.UsuarioID == usuarioID {
-			return f.Puesto, nil
+			return Estado{UsuarioID: f.UsuarioID, Fichas: f.Fichas, Apostado: f.Apostado}, f.Puesto, true
 		}
 	}
-	return 0, nil
+	return Estado{}, 0, false
 }

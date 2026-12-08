@@ -4,7 +4,8 @@
 //	GET /pagina-usuario   (el Gateway la expone como /api/pagina-usuario)
 //
 // La llama el servidor SSR del Front reenviando la cookie del jugador; el
-// Gateway la valida y agrega X-User-Id / X-User-Rol. Solo jugadores.
+// Gateway la valida y reenvia X-User-Token (identidad Ed25519 firmada por
+// Usuarios), que el Orquestador verifica en internal/sesion. Solo jugadores.
 //
 // Pasos (todos lecturas, en paralelo salvo el 6, que depende del 3):
 //

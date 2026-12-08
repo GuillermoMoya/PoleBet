@@ -1,27 +1,33 @@
-# PoleBet — Prototipo 2 (ArquiSoft)
+# PoleBet (ArquiSoft)
 
 Plataforma de apuestas en vivo sobre carreras de F1 con **tokens simulados**
-(sin dinero real). Este repositorio contiene el **Prototipo 2**: una
-arquitectura distribuida de microservicios con API Gateway, Orquestador,
-mensajería asíncrona (RabbitMQ), cuatro bases de datos y cinco lenguajes.
+(sin dinero real). Las carreras salen del histórico de
+[OpenF1](https://openf1.org) y se reproducen como si fueran en vivo.
 
-> **Estado de la base (T2-04).** Este commit deja montada la **infraestructura
-> completa** del prototipo 2: `docker compose up` levanta los 14 contenedores,
-> con sus redes, puertos y healthchecks ya definidos. Los servicios de lógica
-> que todavía no tienen su implementación final corren como **stub** (solo
-> responden `GET /health`) para que cada dueño construya el suyo encima sin
-> tocar la topología. Ver la tabla «Estado por servicio» más abajo.
+Es una arquitectura distribuida de microservicios: API Gateway, Orquestador,
+mensajería asíncrona (RabbitMQ), cuatro bases de datos y cinco lenguajes (Go,
+Python, TypeScript, C# y Rust).
+
+> **Estado.** Las historias del Prototipo 2 están implementadas y el
+> **Prototipo 3** agregó los escenarios de seguridad (ver
+> [Prototipo 3](#prototipo-3-escenarios-de-seguridad)). Numeración de historias:
+> **HU-NN** es del Prototipo 1 y **HU2-NN** del Prototipo 2. El código heredado del P1
+> se retiró; el registro está en
+> [`documentation/limpieza-prototipo-1.md`](documentation/limpieza-prototipo-1.md)
+> y la documentación histórica en [`documentation/p1/`](documentation/p1/README.md).
 
 ## Arquitectura (Vista C&C)
 
-Los jugadores entran **solo** por el API Gateway; el administrador, **solo** por
-Admin. Ningún servicio comparte base de datos con otro: todo dato ajeno se pide
-por contrato (REST, WebSocket o AMQP).
+Jugadores y administrador entran **solo** por el API Gateway (el administrador,
+con la CLI, por `/api/admin/`). Ningún servicio comparte base de datos con
+otro: todo dato ajeno se pide por contrato (REST, WebSocket o AMQP).
 
 | Componente        | Tipo          | Lenguaje / Stack     | Datos               |
 | ----------------- | ------------- | -------------------- | ------------------- |
 | **Gateway**       | Presentación/Comunicación | Nginx    | —                   |
-| **Front**         | Presentación  | React + Vite (Nginx) | —                   |
+| **Front**         | Presentación  | React + Vite, servidor Node (SSR) | —      |
+| **Visor**         | Presentación  | C# Blazor WebAssembly (dentro del Front) | — |
+| **CLI**           | Presentación  | Rust (ratatui)       | —                   |
 | **Orquestador**   | Orquestación  | Go                   | —                   |
 | **Usuarios**      | Lógica        | Python / FastAPI     | PostgreSQL Usuarios |
 | **Pagos** (+ consumidor AMQP) | Lógica | Python / FastAPI  | PostgreSQL Pagos    |
@@ -31,27 +37,30 @@ por contrato (REST, WebSocket o AMQP).
 | **Broker**        | Asíncrono     | RabbitMQ             | —                   |
 
 La única puerta al host es el **Gateway** (443 HTTPS; el 80 solo redirige a
-HTTPS). Admin queda detrás de él en `/api/admin/` (P3, escenario 2); todos los
-demás puertos existen solo dentro de las redes de Docker (RNF-17).
+HTTPS). Todos los demás puertos existen solo dentro de las redes de Docker
+(RNF-17).
 
 ```
 services/
-├── gateway/      # Nginx: única entrada web (auth_request + enrutamiento)   [stub → T2-01]
-├── front/        # React + Vite servido por Nginx (SSR en HU2-03)
-├── orquestador/  # Go: coordina registro, SSR, inscripción y apuesta         [T2-02]
-├── usuarios/     # FastAPI: cuentas, JWT, auth_request                        [stub → HU2-01/02/03]
-├── pagos/        # FastAPI: billeteras, eventos, mercados, apuestas, ledger
-├── motor/        # Go: mercados, apuestas, liquidación, difusión WebSocket
-├── ingestor/     # Go: descarga OpenF1 y reproduce la carrera en MongoDB      [stub → HU2-16/19]
-├── admin/        # FastAPI: atiende la CLI, publica en el Broker              [stub → HU2-18/19]
-├── visor/        # C# Blazor WASM: <visor-pista>, se sirve dentro del Front    [HU2-15]
-└── cli/          # Rust: CLI del administrador (no es servicio; perfil "cli")  [HU2-17]
+├── gateway/      # Nginx: única entrada (TLS, auth_request, enrutamiento, límites por IP)
+├── front/        # React + Vite (SPA) y servidor Node que renderiza /mi-pagina (SSR, HU2-03)
+├── visor/        # C# Blazor WASM: <visor-pista> (HU2-15), se compila dentro de la imagen del Front
+├── orquestador/  # Go: registro, página SSR, billetera, calendario, inscripción, apuesta
+├── usuarios/     # FastAPI: cuentas, login, cookie de sesión, identidad firmada (Ed25519)
+├── pagos/        # FastAPI: billeteras, eventos, mercados, apuestas, ledger; consumidor AMQP
+├── motor/        # Go: mercados estáticos y dinámicos, apuestas, fichas, liquidación, WebSocket
+├── ingestor/     # Go: descarga OpenF1 y reproduce la carrera en MongoDB (HU2-16/19)
+├── admin/        # FastAPI: atiende la CLI y publica órdenes y consultas en el Broker
+└── cli/          # Rust: terminal del administrador (no es servicio; perfil "cli", HU2-17)
 ```
+
+Cada servicio documenta su parte en `services/<nombre>/README.md`.
 
 ## Requisitos
 
 - [Docker](https://docs.docker.com/get-docker/) con Docker Compose v2
-  (`docker compose`). No hace falta instalar Go, Python ni Node en la máquina.
+  (`docker compose`). No hace falta instalar Go, Python, Node, .NET ni Rust en la
+  máquina.
 
 ## Levantar el sistema
 
@@ -96,9 +105,9 @@ Cuando el stack esté arriba, todo entra por el Gateway:
 
 - **Jugadores:** https://localhost/
   (`curl --cacert services/gateway/certs/ca.crt https://localhost/health`)
-- **Admin (CLI del administrador):** https://localhost/api/admin/health, detrás
-  del Gateway. La CLI se abre con `docker compose run --rm cli` (ver
-  [`services/cli/README.md`](services/cli/README.md))
+- **Admin (CLI del administrador):** https://localhost/api/admin/health. La CLI
+  se abre con `docker compose run --rm cli` (ver
+  [`services/cli/README.md`](services/cli/README.md)).
 
 Comprobar que los 14 contenedores están sanos:
 
@@ -124,41 +133,47 @@ Con el stack arriba, la terminal del administrador se abre con:
 docker compose run --rm cli    # entra con ADMIN_EMAIL / ADMIN_PASSWORD del .env
 ```
 
-No cuenta entre los 14 contenedores (perfil `cli`). Teclas, paneles y cómo correrla con
-Rust instalado: [`services/cli/README.md`](services/cli/README.md).
+No cuenta entre los 14 contenedores (perfil `cli`). Entra por HTTPS al Gateway
+(`https://gateway/api/admin`). Teclas, paneles y cómo correrla con Rust
+instalado: [`services/cli/README.md`](services/cli/README.md).
 
-## Estado por servicio
+## Contenedores
 
-| Servicio          | Estado | Dueño / Historia         |
-| ----------------- | ------ | ------------------------ |
-| `gateway`         | **stub** (responde `/health`) | T2-01 · Tomás |
-| `front`           | real (del P1; SSR pendiente)  | HU2-03 · Misael |
-| `orquestador`     | real (base del servicio)      | T2-02 · Daniel |
-| `usuarios`        | **stub** (tabla `users` lista, T2-03) | HU2-01/02/03 · Misael |
-| `pagos`           | real (tablas del P2, T2-03)   | HU2-04/07… · Juan Diego |
-| `pagos-consumer`  | **stub** (placeholder AMQP)   | HU2-18 · Iván |
-| `motor`           | real                          | HU2-08/09… · Daniel/Michael |
-| `ingestor`        | **stub**                      | HU2-16/19 · Iván |
-| `admin`           | **stub**                      | HU2-18/19 · Iván |
-| `cli` (perfil `cli`) | real (Rust, ratatui)       | HU2-17 · William |
-| visor (dentro de `front`) | real (C#, Blazor WebAssembly) | HU2-15 · William |
-| Infra (2×PostgreSQL, MongoDB, Redis, RabbitMQ) | real (imágenes oficiales) | — |
+| Contenedor        | Qué es                                        | Historias principales |
+| ----------------- | --------------------------------------------- | --------------------- |
+| `gateway`         | Nginx, única entrada (80/443)                 | T2-01, escenarios 1, 2, 4 y 5 |
+| `front`           | SPA + SSR de `/mi-pagina`, incluye el visor   | HU2-03, HU2-05, HU2-15 |
+| `orquestador`     | Coordina los flujos del jugador               | T2-02, HU2-01/03/04/05/06/09 |
+| `usuarios`        | Cuentas, sesión, admin inicial, identidad firmada | HU2-01/02, escenarios 4 y 5 |
+| `pagos`           | Billeteras, eventos, mercados, apuestas, ledger | HU2-04/06/07/10/12 |
+| `pagos-consumer`  | Responde por AMQP las consultas del administrador | HU2-20/21/22 |
+| `motor`           | Mercados, apuestas, fichas, liquidación, WebSocket | HU2-07/08/09/10/11/13/14 |
+| `ingestor`        | Descarga OpenF1 y reproduce la carrera        | HU2-16/19 |
+| `admin`           | Backend de la CLI, publica en el Broker       | HU2-17/18/19/23 |
+| `postgres-usuarios`, `postgres-pagos`, `mongo`, `redis`, `rabbitmq` | Infraestructura (imágenes oficiales) | — |
 
-Cada stub tiene su propio `README.md` dentro de `services/<nombre>/` con la
-lista de lo que falta implementar.
+La CLI (`cli`, perfil `cli`) es un cliente y no cuenta entre los 14.
 
-## Redes y propiedad de los datos (RNF-18)
+## Redes y propiedad de los datos (RNF-18, escenario 3)
 
-Tres planos de red: **borde** (gateway, front, admin), **interna** (servicios de
-lógica y Broker) y **datos**. Cada base vive en su propia red de datos y la
-comparte **solo** con su servicio dueño:
+Cada red reúne solo a quienes deben hablar entre sí; Docker aísla redes
+distintas, así que la membresía funciona como regla de filtrado. Todas son
+`internal` (sin Internet) salvo `borde` e `ingestor_salida`.
 
-| Red de datos      | Contenedores                                   |
+| Red               | Contenedores                                   |
 | ----------------- | ---------------------------------------------- |
+| `borde`           | gateway, front, cli                            |
+| `gw_backend`      | gateway → usuarios, orquestador, motor         |
+| `gw_admin`        | gateway → admin                                |
+| `orq_backend`     | orquestador → usuarios, pagos, motor           |
+| `motor_pagos`     | motor → pagos                                  |
+| `admin_usuarios`  | admin → usuarios                               |
+| `broker`          | rabbitmq, admin, pagos-consumer, ingestor      |
 | `datos_usuarios`  | postgres-usuarios, usuarios                    |
 | `datos_pagos`     | postgres-pagos, pagos, pagos-consumer          |
 | `datos_mongo`     | mongo, ingestor (escribe), motor (lee)         |
 | `datos_redis`     | redis, motor                                   |
+| `ingestor_salida` | ingestor (única salida a Internet, para OpenF1) |
 
 Así el Motor no puede siquiera resolver el DNS de la base de Pagos, y viceversa.
 
@@ -172,16 +187,36 @@ Todo se configura en `.env` (copiado de `.env.example`). Variables clave:
 | `PAGOS_DB_*`                               | Credenciales de la PostgreSQL de Pagos         |
 | `MONGO_*`                                  | Credenciales de MongoDB                        |
 | `RABBITMQ_*`                               | Credenciales del Broker                        |
-| `JWT_SECRET`                               | Secreto de la cookie de sesión (solo lo tiene Usuarios) |
+| `OPENF1_API_KEY`                           | Opcional; el histórico de OpenF1 es gratis sin token (solo Ingestor) |
+| `ALLOWED_ORIGINS`                          | Orígenes aceptados por el WebSocket del Motor  |
+| `JWT_SECRET` / `JWT_EXPIRE_MINUTES`        | Firma y duración de la cookie de sesión (solo los tiene Usuarios) |
 | `TOKEN_ORQUESTADOR_USUARIOS`, `TOKEN_ORQUESTADOR_PAGOS`, `TOKEN_ORQUESTADOR_MOTOR`, `TOKEN_MOTOR_PAGOS` | Tokens de servicio para `/internal/*`, uno por par llamador → destino (mín. 32 caracteres, distintos entre sí; escenario 4) |
 | `COP_PER_TOKEN`                            | Tasa fija COP → token (RF-05)                  |
-| `ADMIN_EMAIL` / `ADMIN_PASSWORD` / `ADMIN_NAME` | Credenciales del admin inicial            |
-| `BETTING_WINDOW_SECONDS` / `OBSERVATION_WINDOW_SECONDS` | Ciclo del mercado (RF-10/13, RNF-19) |
+| `EVENT_INITIAL_CHIPS` / `EVENT_COMMISSION_PCT` / `EVENT_MIN_WAGER_PCT` | Torneo: fichas por inscrito, comisión de la casa y % mínimo apostado para cobrar (HU2-06/11/12). Pagos es la fuente de verdad; el Motor recibe los mismos valores para el ranking |
+| `ADMIN_EMAIL` / `ADMIN_PASSWORD` / `ADMIN_NAME` | Administrador inicial; Usuarios lo crea al arrancar |
+| `BETTING_WINDOW_SECONDS` / `OBSERVATION_WINDOW_SECONDS` | Ventanas de apuesta y de observación de los mercados dinámicos (RF-10/13, RNF-19) |
+
+## Prototipo 3: escenarios de seguridad
+
+| Escenario | Qué agrega | Dónde está documentado |
+| --------- | ---------- | ---------------------- |
+| 1. Canal seguro | Gateway solo por HTTPS con CA local; la CLI confía en `ca.crt` | [`services/gateway/README.md`](services/gateway/README.md) |
+| 2. Reverse proxy | Admin sin puerto propio, detrás del Gateway en `/api/admin/` | [`documentation/prototipo3/escenario-2-reverse-proxy/`](documentation/prototipo3/escenario-2-reverse-proxy/README.md) |
+| 3. Segmentación de red | Una red por relación «quién habla con quién» | [`documentation/prototipo3/escenario-3-segmentacion/`](documentation/prototipo3/escenario-3-segmentacion/README.md) |
+| 4. Autenticación entre servicios | Identidad firmada (Ed25519) y un token por par de servicios | [`documentation/prototipo3/escenario-4-auth-servicios/`](documentation/prototipo3/escenario-4-auth-servicios/README.md) |
+| 5. Rate limiting | Límites por IP en el Gateway y bloqueo progresivo del login en Usuarios | [`services/gateway/README.md`](services/gateway/README.md), [`services/usuarios/README.md`](services/usuarios/README.md); resultados de carga en [`resultados/`](resultados/) |
+
+Las pruebas de carga del escenario 5 son scripts de [k6](https://k6.io) en
+`scripts/` (`performance_*.js`, `api_niveles.js`, `ws_niveles.js`,
+`fuerza_bruta.js`, `carga_*.js`). `scripts/correr_niveles.sh` y
+`scripts/correr_niveles_api_ws.sh` los corren nivel por nivel y dejan un JSON por
+nivel en `resultados/`. El análisis está en
+`resultados/PoleBet_Escenario5_Analisis_Metricas.pdf`.
 
 ## Datos del prototipo 1 (T2-03)
 
 Usuarios y Pagos crean sus tablas al arrancar, vacías. Para traer las cuentas y
-los saldos del P1, con el stack del P2 arriba:
+los saldos del P1, con el stack actual arriba:
 
 ```bash
 scripts/migrar-p1.sh   # P1_DB_NAME=<POSTGRES_DB del .env del P1> si no era apuestas_db
@@ -193,14 +228,11 @@ de apuestas del P1 no se migra. Detalle en el encabezado del script.
 
 ## Documentación
 
-- Modelo de datos del prototipo 2: [`documentation/modelo-datos-p2.pdf`](documentation/modelo-datos-p2.pdf)
-- Contrato del Orquestador: [`documentation/orquestador-api.md`](documentation/orquestador-api.md)
-- Historias, requisitos y vista C&C del prototipo 2: PDFs en la raíz del repo.
-- Cada servicio documenta su parte en `services/<nombre>/README.md`.
+Índice completo en [`documentation/README.md`](documentation/README.md). Lo más
+consultado:
 
-> **Ingesta de OpenF1 y simulación de carreras:** llegan con el Ingestor real
-> (HU2-16) y el flujo de iniciar simulación desde la CLI (HU2-19). Mientras
-> tanto, HU2-07 se prueba con una simulación programada escrita a mano en
-> MongoDB. El detalle del P1 queda como referencia en
-> [`documentation/hu-04-ingesta-openf1.md`](documentation/hu-04-ingesta-openf1.md)
-> y [`documentation/hu-07-liquidacion-apuestas.md`](documentation/hu-07-liquidacion-apuestas.md).
+- Modelo de datos: [`documentation/modelo-datos-p2.pdf`](documentation/modelo-datos-p2.pdf)
+- Contrato del Orquestador: [`documentation/orquestador-api.md`](documentation/orquestador-api.md)
+- Una ficha por historia del P2: `documentation/hu2-*.md`
+- Escenarios del P3: [`documentation/prototipo3/`](documentation/prototipo3/)
+- Material histórico del P1: [`documentation/p1/`](documentation/p1/README.md)

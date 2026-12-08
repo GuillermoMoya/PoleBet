@@ -152,30 +152,13 @@ func (r *reproductor) preparar(ctx context.Context, sim simulacion) (preparacion
 		marcas = append(marcas, marcaVuelta{T: f.T, Vuelta: f.Datos.Raw.Vuelta})
 	}
 	p.vueltas = nuevoIndiceVueltas(marcas)
-
-	// Se limpia lo que dejó una reproducción anterior de la misma carrera, así
-	// la secuencia es la misma cada vez (RNF-20). Puede tocar muchos documentos.
-	cLimpia, cancelLimpia := context.WithTimeout(ctx, 2*time.Minute)
-	defer cancelLimpia()
-	if _, err := r.col("eventos_carrera").UpdateMany(cLimpia,
-		bson.M{"carrera_id": sim.CarreraID, "emitido_en": bson.M{"$exists": true}},
-		bson.M{"$unset": bson.M{"emitido_en": "", "simulacion_id": ""}},
-	); err != nil {
-		return p, fmt.Errorf("limpiando la reproducción anterior: %w", err)
-	}
-
-	// `reproducciones` la leen los workers del P1 que siguen en el Motor.
-	if _, err := r.col("reproducciones").UpdateOne(c,
-		bson.M{"_id": sim.CarreraID},
-		bson.M{"$set": bson.M{"iniciada_en": sim.IniciadaEn, "latido_en": sim.IniciadaEn, "terminada_en": nil, "factor": 1.0}},
-		options.Update().SetUpsert(true),
-	); err != nil {
-		return p, fmt.Errorf("registrando la reproducción: %w", err)
-	}
 	return p, nil
 }
 
-// reproducir emite los eventos según el tiempo de carrera hasta el último dato.
+// reproducir avanza el tiempo de carrera hasta el último dato y lo publica en
+// la simulación. Los eventos_carrera no se tocan: el Motor lee los que tienen
+// t_carrera_ms ≤ simulaciones.t_carrera_ms, así cada reproducción de la misma
+// carrera da la misma secuencia (RNF-20).
 func (r *reproductor) reproducir(ctx context.Context, sim simulacion) {
 	prep, err := r.preparar(ctx, sim)
 	if err != nil {
@@ -198,9 +181,12 @@ func (r *reproductor) reproducir(ctx context.Context, sim simulacion) {
 		}
 		ahora := time.Now().UTC()
 
-		err := r.emitir(ctx, sim, reloj, ahora)
-		terminada := err == nil && reloj.tAnterior >= prep.tUltimo
-		if err == nil && (terminada || ahora.Sub(ultimoLatido) >= periodoLatido) {
+		if rg, ok := reloj.tick(ahora); ok {
+			reloj.confirmar(rg)
+		}
+		terminada := reloj.tAnterior >= prep.tUltimo
+		var err error
+		if terminada || ahora.Sub(ultimoLatido) >= periodoLatido {
 			err = r.latir(ctx, sim, reloj.tAnterior, prep, ahora)
 			if err == nil {
 				ultimoLatido = ahora
@@ -231,30 +217,7 @@ func (r *reproductor) reproducir(ctx context.Context, sim simulacion) {
 	}
 }
 
-// emitir marca con emitido_en los eventos cuyo tiempo de carrera ya llegó.
-// Se actualizan en su lugar (sin copiar documentos): el Motor lee por emitido_en.
-func (r *reproductor) emitir(ctx context.Context, sim simulacion, reloj *relojReproduccion, ahora time.Time) error {
-	rg, ok := reloj.tick(ahora)
-	if !ok {
-		return nil
-	}
-	filtroT := bson.M{"$lte": rg.Hasta}
-	if !rg.SinDesde {
-		filtroT["$gt"] = rg.Desde
-	}
-	c, cancel := context.WithTimeout(ctx, timeoutOp)
-	defer cancel()
-	if _, err := r.col("eventos_carrera").UpdateMany(c,
-		bson.M{"carrera_id": sim.CarreraID, "t_carrera_ms": filtroT},
-		bson.M{"$set": bson.M{"emitido_en": ahora, "simulacion_id": sim.ID}},
-	); err != nil {
-		return fmt.Errorf("emitiendo eventos (%d, %d]: %w", rg.Desde, rg.Hasta, err)
-	}
-	reloj.confirmar(rg)
-	return nil
-}
-
-// latir publica el avance en la simulación y en `reproducciones`.
+// latir publica el avance en la simulación (lo leen los workers del Motor).
 func (r *reproductor) latir(ctx context.Context, sim simulacion, t int64, prep preparacion, ahora time.Time) error {
 	c, cancel := context.WithTimeout(ctx, timeoutOp)
 	defer cancel()
@@ -266,22 +229,14 @@ func (r *reproductor) latir(ctx context.Context, sim simulacion, t int64, prep p
 	}}); err != nil {
 		return fmt.Errorf("actualizando el latido: %w", err)
 	}
-	if _, err := r.col("reproducciones").UpdateOne(c,
-		bson.M{"_id": sim.CarreraID}, bson.M{"$set": bson.M{"latido_en": ahora}}); err != nil {
-		return fmt.Errorf("actualizando reproducciones: %w", err)
-	}
 	return nil
 }
 
 func (r *reproductor) finalizar(ctx context.Context, sim simulacion, ahora time.Time) error {
 	c, cancel := context.WithTimeout(ctx, timeoutOp)
 	defer cancel()
-	if _, err := r.col("simulaciones").UpdateOne(c, bson.M{"_id": sim.ID},
-		bson.M{"$set": bson.M{"estado": estadoFinalizada, "terminada_en": ahora}}); err != nil {
-		return err
-	}
-	_, err := r.col("reproducciones").UpdateOne(c, bson.M{"_id": sim.CarreraID},
-		bson.M{"$set": bson.M{"terminada_en": ahora}})
+	_, err := r.col("simulaciones").UpdateOne(c, bson.M{"_id": sim.ID},
+		bson.M{"$set": bson.M{"estado": estadoFinalizada, "terminada_en": ahora}})
 	return err
 }
 
@@ -301,10 +256,6 @@ func (r *reproductor) marcarFallida(ctx context.Context, sim simulacion, motivo 
 		bson.M{"$set": bson.M{"estado": estadoFallida, "terminada_en": ahora, "motivo_fallo": motivo}},
 	); err != nil {
 		return fmt.Errorf("marcando fallida la simulación %s: %w", sim.ID, err)
-	}
-	if _, err := r.col("reproducciones").UpdateOne(c, bson.M{"_id": sim.CarreraID},
-		bson.M{"$set": bson.M{"terminada_en": ahora}}); err != nil {
-		return fmt.Errorf("cerrando reproducciones de %s: %w", sim.CarreraID, err)
 	}
 	log.Printf("⚠️ Simulación %s marcada fallida: %s", sim.ID, motivo)
 	return nil

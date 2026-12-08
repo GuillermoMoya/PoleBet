@@ -1,5 +1,8 @@
 # HU-07 — Liquidación de apuestas
 
+> **Documento histórico del Prototipo 1.** No describe el sistema actual.
+> Este worker (`services/motor/internal/liquidacion/`) se retiró del Motor. La liquidación actual (individual y de torneo) está en `../hu2-10-liquidacion-individual.md`.
+
 ## Resumen
 
 Cuando termina la ventana de observación de un mercado, el Motor decide la

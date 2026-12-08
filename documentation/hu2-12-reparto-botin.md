@@ -8,7 +8,9 @@ Los premios son tokens. Las fichas finales, el puesto y el premio de cada
 inscrito quedan en `event_entries` y el estado del torneo se borra de Redis.
 
 ```
-fin de carrera ─▶ Motor lee fichas finales (Redis, HU2-11)
+fin de carrera ─▶ Motor (worker internal/cierre): simulación finalizada y
+                  GET /internal/events/{id}/pendientes en 0
+                  └─ lee fichas finales (Redis, HU2-11)
                   └─ POST /internal/events/{id}/close ─▶ Pagos: comisión, 50/30/20,
                                                           empates, residuo, premios,
                                                           event_entries, ledger
@@ -86,8 +88,9 @@ Header `Idempotency-Key: event-close:{event_id}` y token de servicio.
 | 404 | evento inexistente, o un ganador sin billetera (no se paga a nadie) |
 | 409 | evento sin largar; jugadores que no son exactamente los inscritos; ya repartido con otras fichas |
 
-Si el torneo se canceló en la largada (HU2-06 ya devolvió las inscripciones), se
-llama con `players: []` y solo se finaliza la carrera.
+Si el torneo se canceló en la largada (HU2-06 ya devolvió las inscripciones), el
+worker de HU2-07 del Motor (`internal/estaticas`, `PagosHTTP.Finalizar`) llama con
+`players: []` y solo se finaliza la carrera.
 
 **Motor** (`services/motor/internal/fichas`):
 
@@ -95,6 +98,7 @@ llama con `players: []` y solo se finaliza la carrera.
 | --- | --- |
 | `Almacen.CerrarTorneo(evento, pagos)` | lee de Redis las fichas y lo apostado de cada inscrito, llama a Pagos y, si confirma, borra las claves del torneo |
 | `PagosCierreHTTP.CerrarEvento` | cliente REST del endpoint; verifica que `prizes_total + commission + residue == pot` antes de aceptar la respuesta |
+| `cierre.Worker` (`services/motor/internal/cierre`) | cada 5 s, por cada torneo en Redis: si la última simulación de su `race_key` está `finalizada` y `/pendientes` da 0 mercados sin liquidar y 0 apuestas de torneo `pending`, manda el `ranking_torneo` final por WebSocket y llama a `CerrarTorneo` |
 
 ## Persistencia
 
@@ -139,16 +143,11 @@ suma de los `prize`. HU2-20 (resumen financiero) puede calcularlos así.
    `services/reparto.py` comparten el prefijo `/internal/events` con HU2-06 pero
    no editan sus archivos. El único archivo compartido es `routers/__init__.py`
    (una línea).
-8. **Rama apilada sobre HU2-06 y HU2-11.** El cierre usa la largada, las
-   inscripciones y `EVENT_MIN_WAGER_PCT` de HU2-06 (PR #26, aún sin mergear) y
-   las fichas de HU2-11. La rama `feature/hu2-12-reparto-botin` las incluye por
-   merge. Su PR mostrará esos commits hasta que los PR de HU2-06 y HU2-11 se
-   mergeen; después solo quedará lo de esta historia.
 
 ## Pruebas ejecutadas
 
 **Pagos**, con `python:3.12-slim` y un `postgres:17-alpine` desechable:
-`pytest` → **65 pasan** (16 nuevas en `tests/test_reparto.py`).
+`pytest` → **65 pasan** al cerrar la HU (16 nuevas en `tests/test_reparto.py`).
 
 - Cálculo puro: reparto 50/30/20 sin residuo; el ejemplo del enunciado (tres
   empatados en el 1.º, el siguiente es 2.º, el 20 % va a la casa); empate en el
@@ -173,13 +172,10 @@ queda para la integración conjunta.
 
 ## Límites conocidos
 
-- **El disparo del cierre no existe todavía.** Detectar el fin de la carrera y
-  que las estáticas ya se liquidaron es de HU2-07. Esta HU deja
-  `Almacen.CerrarTorneo` listo para que ese flujo lo llame. Mientras tanto se
-  prueba llamando al endpoint de Pagos.
-- **Apuestas de torneo pendientes al cerrar.** Si al cerrar queda una apuesta de
-  torneo sin liquidar, sus fichas cuentan como apostadas y perdidas. Por eso el
-  cierre debe llamarse después de liquidar todos los mercados (RF-16).
+- **Apuestas de torneo pendientes al cerrar.** Si al cerrar quedara una apuesta
+  de torneo sin liquidar, sus fichas contarían como apostadas y perdidas. Por eso
+  el worker de `internal/cierre` solo cierra con `/pendientes` en 0 (RF-16); quien
+  llame al endpoint de Pagos a mano debe respetar lo mismo.
 - `EVENT_MIN_WAGER_PCT` vive en configuración (decisión de HU2-06) y se lee al
   cerrar: si cambia entre la largada y el cierre, se usa el valor nuevo.
 - La comisión y el residuo no tienen fila propia en el ledger (ver Persistencia).

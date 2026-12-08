@@ -8,6 +8,7 @@ import { createRoot, hydrateRoot } from "react-dom/client";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { jsonSeguro, renderizarError, renderizarPagina } from "./entry-servidor";
 import { formatoDelta } from "./formato";
+import { enlacesPara } from "../componentes/navegacion";
 import PaginaUsuario from "./PaginaUsuario";
 import type { DatosPagina, PropsPagina } from "./tipos";
 
@@ -147,5 +148,18 @@ describe("formato", () => {
     expect(formatoDelta(50)).toBe("+50");
     expect(formatoDelta(-1200)).toBe("−1.200");
     expect(formatoDelta(0)).toBe("0");
+  });
+});
+
+describe("HU2-03 · barra de navegacion", () => {
+  it("tiene los mismos enlaces que la barra de la SPA y marca Mi página", () => {
+    document.body.innerHTML = renderizarPagina(PROPS, ASSETS);
+    const enlaces = [...document.querySelectorAll<HTMLAnchorElement>(".pu-nav a")];
+
+    expect(enlaces.map((a) => a.getAttribute("href"))).toEqual(enlacesPara("player").map((e) => e.a));
+    expect(enlaces.map((a) => a.textContent)).toContain("Calendario");
+    expect(document.querySelector('.pu-nav a[aria-current="page"]')).toHaveAttribute("href", "/mi-pagina");
+    expect(document.querySelector(".pu-saldo")).toHaveTextContent("1.250 PoleCoins");
+    expect(document.querySelector(".pu-avatar")).toHaveTextContent("AP");
   });
 });

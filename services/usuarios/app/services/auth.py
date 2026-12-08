@@ -40,9 +40,13 @@ def normalizar_email(email: str) -> str:
     return email.strip().lower()
 
 
-def buscar_por_email(db: Session, email: str) -> User | None:
+def buscar_por_email(db: Session, email: str, *, bloquear: bool = False) -> User | None:
+    """Busca la cuenta por correo; con `bloquear` toma la fila con SELECT ... FOR UPDATE."""
     # func.lower protege tambien a cuentas guardadas antes de normalizar.
-    return db.scalar(select(User).where(func.lower(User.email) == normalizar_email(email)))
+    consulta = select(User).where(func.lower(User.email) == normalizar_email(email))
+    if bloquear:
+        consulta = consulta.with_for_update().execution_options(populate_existing=True)
+    return db.scalar(consulta)
 
 
 class CuentaBloqueada(Exception):
@@ -76,7 +80,12 @@ class ProveedorLocal:
     """Login propio: correo + contraseña con hash bcrypt (RNF-06), con bloqueo progresivo."""
 
     def autenticar(self, db: Session, email: str, password: str) -> User | None:
-        user = buscar_por_email(db, email)
+        # La fila queda bloqueada hasta el commit (o el rollback al cerrar la
+        # sesion): los logins simultaneos a la misma cuenta se atienden de a
+        # uno, asi cada fallo ve el contador del anterior y una rafaga en
+        # paralelo no puede saltarse el bloqueo. Solo espera quien prueba la
+        # MISMA cuenta; las demas no se afectan.
+        user = buscar_por_email(db, email, bloquear=True)
         if user is None:
             # Se compara igual contra un hash señuelo para que "no existe ese
             # correo" tarde lo mismo que "clave incorrecta". Sin esto, midiendo
@@ -86,7 +95,8 @@ class ProveedorLocal:
 
         ahora = datetime.now(timezone.utc)
         if user.locked_until is not None and user.locked_until > ahora:
-            raise CuentaBloqueada(int((user.locked_until - ahora).total_seconds()))
+            db.rollback()  # suelta la fila antes de responder
+            raise CuentaBloqueada(max(1, int((user.locked_until - ahora).total_seconds())))
 
         if not verify_password(password, user.password_hash):
             user.failed_login_attempts += 1
@@ -99,7 +109,7 @@ class ProveedorLocal:
         if user.failed_login_attempts or user.locked_until:
             user.failed_login_attempts = 0
             user.locked_until = None
-            db.commit()
+        db.commit()  # guarda el reinicio (si hubo) y suelta la fila
         return user
 
 

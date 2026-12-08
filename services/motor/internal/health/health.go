@@ -19,7 +19,7 @@ func Register(mux *http.ServeMux, db Pinger) {
 		ctx, cancel := context.WithTimeout(r.Context(), 3*time.Second)
 		defer cancel()
 
-		// Si MongoDB no responde el motor no puede servir mercados, asi que
+		// Si MongoDB no responde el motor no puede leer la carrera, asi que
 		// se reporta como no saludable (503) para que el Compose lo note.
 		if err := db.Ping(ctx); err != nil {
 			httpx.EscribirJSON(w, http.StatusServiceUnavailable, map[string]any{
@@ -39,7 +39,7 @@ func Register(mux *http.ServeMux, db Pinger) {
 	mux.HandleFunc("GET /{$}", func(w http.ResponseWriter, r *http.Request) {
 		httpx.EscribirJSON(w, http.StatusOK, map[string]any{
 			"service": "motor",
-			"message": "Motor de apuestas - Prototipo 1",
+			"message": "Motor de apuestas de PoleBet",
 		})
 	})
 }

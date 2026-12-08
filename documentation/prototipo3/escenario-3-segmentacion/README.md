@@ -9,9 +9,9 @@
 > Estructura exigida por el roadmap, por separado:
 > 1. El problema / vulnerabilidad, justificado sobre la vista C&C y la de despliegue.
 > 2. Evidencia de la vulnerabilidad (comandos, salidas).
-> 3. Táctica y patrón aplicados, y su implementación. *(pendiente: "después")*
-> 4. La misma prueba repetida, con la contramedida funcionando. *(pendiente: "después")*
-> 5. Qué cambia en las vistas C&C y de despliegue. *(pendiente: "después")*
+> 3. Táctica y patrón aplicados, y su implementación.
+> 4. La misma prueba repetida, con la contramedida funcionando.
+> 5. Qué cambia en las vistas C&C y de despliegue.
 
 ---
 
@@ -59,12 +59,9 @@ red actual no lo hace cumplir.
 
 ## 2. Evidencia de la vulnerabilidad (antes)
 
-Comandos exactos en [`antes/comandos-antes.sh`](antes/comandos-antes.sh); salida
-completa en [`antes/salida-antes.txt`](antes/salida-antes.txt). Reproducir con:
-
-```bash
-bash antes/comandos-antes.sh 2>&1 | tee antes/salida-antes.txt
-```
+Comandos exactos y capturas en
+[`antes/evidencia-antes.md`](antes/evidencia-antes.md) (también en PDF). Los
+comandos son de solo lectura.
 
 Topología de partida: **los 10 servicios lógicos comparten la red `interna`**, y
 Gateway / Front / Admin están además en `borde`. Alcance indebido observado:

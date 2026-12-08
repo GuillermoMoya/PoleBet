@@ -21,9 +21,8 @@ type rangoTick struct {
 }
 
 // relojReproduccion lleva el avance de una reproducción. iniciadaEn es fija (la
-// que se guardó al pasar la simulación a en_curso) y tAnterior solo avanza
-// cuando el tick se escribió bien, así un fallo de Mongo se recupera en el
-// siguiente tick sin perder eventos.
+// que se guardó al pasar la simulación a en_curso) y tAnterior avanza con cada
+// tick confirmado; es el t_carrera_ms que publica el latido.
 type relojReproduccion struct {
 	tInicio    int64
 	iniciadaEn time.Time
@@ -47,7 +46,7 @@ func (r *relojReproduccion) tick(ahora time.Time) (rangoTick, bool) {
 	return rangoTick{Desde: r.tAnterior, Hasta: t}, true
 }
 
-// confirmar registra que el rango ya se escribió en Mongo.
+// confirmar da el rango por transcurrido y avanza tAnterior.
 func (r *relojReproduccion) confirmar(rg rangoTick) {
 	r.tAnterior = rg.Hasta
 	r.primero = false

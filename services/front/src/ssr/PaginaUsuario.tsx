@@ -22,14 +22,14 @@ import {
   nombreTorneo,
   nombreTransaccion,
 } from "./formato";
+import { enlacesPara, iniciales } from "../componentes/navegacion";
 import type { ApuestaPagina, EventoPagina, PropsPagina, TransaccionPagina } from "./tipos";
 
-// Rutas de la SPA: se abren con navegacion completa (son otra aplicacion).
-const ENLACES = [
-  { a: "/carrera", texto: "En vivo" },
-  { a: "/billetera", texto: "Billetera" },
-  { a: "/mi-pagina", texto: "Mi página", actual: true },
-];
+// Mismos enlaces que el Layout de la SPA (componentes/navegacion.ts). Aqui
+// todos se abren con navegacion completa: la SPA es otra aplicacion.
+const ENLACES = enlacesPara("player");
+const ACTUAL = "/mi-pagina";
+const numero = new Intl.NumberFormat("es-CO");
 
 export default function PaginaUsuario({ datos, generadaEn }: PropsPagina) {
   const { usuario, saldo, eventos, apuestas_activas: apuestas, transacciones, avisos } = datos;
@@ -48,21 +48,38 @@ export default function PaginaUsuario({ datos, generadaEn }: PropsPagina) {
 
   return (
     <div className="pu">
+      {/* Mismo header que el Layout de la SPA (Layout.tsx / Layout.module.css). */}
       <header className="pu-header">
-        <a href="/carrera" className="pu-logo" aria-label="PoleBet, inicio">
-          <span className="pu-logo-barra" aria-hidden="true" />
-          POLE<span className="pu-logo-acento">BET</span>
-        </a>
-        <nav className="pu-nav" aria-label="Principal">
-          {ENLACES.map((e) => (
-            <a key={e.a} href={e.a} className={e.actual ? "pu-enlace pu-enlace-actual" : "pu-enlace"} aria-current={e.actual ? "page" : undefined}>
-              {e.texto}
-            </a>
-          ))}
-        </nav>
-        <button type="button" className="pu-salir" onClick={salir} disabled={saliendo}>
-          {saliendo ? "Saliendo…" : "Salir"}
-        </button>
+        <div className="pu-izquierda">
+          <a href="/carrera" className="pu-logo" aria-label="PoleBet, inicio">
+            <span className="pu-logo-barra" aria-hidden="true" />
+            <span className="pu-logo-texto">
+              POLE<span className="pu-logo-acento">BET</span>
+            </span>
+          </a>
+          <nav className="pu-nav" aria-label="Principal">
+            {ENLACES.map((e) => {
+              const actual = e.a === ACTUAL;
+              return (
+                <a key={e.a} href={e.a} className={actual ? "pu-enlace pu-enlace-actual" : "pu-enlace"} aria-current={actual ? "page" : undefined}>
+                  {e.texto}
+                </a>
+              );
+            })}
+          </nav>
+        </div>
+        <div className="pu-derecha">
+          <a href="/billetera" className="pu-saldo" aria-label={`Saldo: ${saldo === null ? "sin cargar" : `${numero.format(saldo)} PoleCoins`}`}>
+            <span className="pu-saldo-rombo" aria-hidden="true" />
+            {saldo === null ? "—" : numero.format(saldo)} PoleCoins
+          </a>
+          <span className="pu-avatar" title={usuario.nombre}>
+            {iniciales(usuario.nombre)}
+          </span>
+          <button type="button" className="pu-salir" onClick={salir} disabled={saliendo}>
+            {saliendo ? "Saliendo…" : "Salir"}
+          </button>
+        </div>
       </header>
 
       <main className="pu-main">

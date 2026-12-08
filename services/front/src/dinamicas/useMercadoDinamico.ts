@@ -5,8 +5,7 @@
 // Al montar pide la foto inicial por REST (GET /api/dinamica-actual, que el
 // Orquestador lee del Motor), para que quien entra o recarga vea la apuesta en
 // vivo de inmediato, sin esperar al reenvio del WebSocket (~5 s). Despues
-// escucha solo "mercado_dinamico"; no toca mercado_abierto/cerrado/liquidado
-// del P1 (useMercado), que conviven en la misma pantalla. La foto inicial y
+// escucha solo "mercado_dinamico". La foto inicial y
 // los mensajes del WebSocket se combinan con siguienteMercado: un mensaje mas
 // nuevo del mismo mercado avanza de fase y uno viejo no retrocede. Con un
 // mercado ya en pantalla, el cierre o el resultado de otro se ignoran.

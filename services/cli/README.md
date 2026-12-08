@@ -103,10 +103,10 @@ Para entrar se usa una cuenta con rol `admin`. La inicial es `ADMIN_EMAIL` /
 
 | Tecla | Qué hace |
 | --- | --- |
-| `↑` `↓` (o `k` `j`) | En el menú: cambia de panel. En el contenido: mueve la fila |
+| `↑` `↓` (o `k` `j`) | En el menú: cambia de panel. En el contenido: mueve la fila (`PgUp` `PgDn` de a 10) |
 | `1`–`5` | Va directo a un panel |
-| `→` `Enter` `Tab` | Pasa del menú al contenido |
-| `←` `Esc` | Vuelve al menú |
+| `→` `Enter` `Tab` (o `l`) | Pasa del menú al contenido |
+| `←` `Esc` (o `h`) | Vuelve al menú |
 | `Enter` / `p` (en Simulación) | Programa la carrera seleccionada |
 | `r` | Repite la consulta del panel |
 | `f` | Edita los filtros · `c` los limpia |
@@ -149,7 +149,8 @@ un evento se ve en el panel Participación.
 ## Estructura
 
 ```
-src/main.rs       arranque, terminal y bucle (dibujar → tecla → respuestas)
+src/main.rs       arranque (--url, --ca), terminal y bucle (dibujar → tecla → respuestas)
+src/lib.rs        declara los módulos (los usan main.rs y tests/)
 src/app.rs        estado y teclas; devuelve las peticiones y recibe las respuestas (sin red ni terminal)
 src/ejecutor.rs   corre cada petición contra Admin
 src/api.rs        cliente REST de Admin y traducción de errores (401, 403, 504, 422…)

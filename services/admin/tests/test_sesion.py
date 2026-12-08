@@ -46,6 +46,15 @@ def test_login_con_usuarios_caido_responde_503(client, usuarios):
     assert r.json() == {"detail": "Usuarios no disponible"}
 
 
+def test_login_con_cuenta_bloqueada_responde_429_con_retry_after(client, usuarios):
+    usuarios.bloqueada_por = 30
+    r = client.post("/login", json={"email": "admin@arqui.local", "password": "clave-admin"})
+    assert r.status_code == 429
+    assert r.headers["Retry-After"] == "30"
+    assert r.json() == {"detail": "Demasiados intentos fallidos. Intenta de nuevo en 30 segundos"}
+    assert "token" not in r.json()
+
+
 # --- Rutas protegidas ---
 def test_health_sigue_siendo_publico(client):
     assert client.get("/health").status_code == 200

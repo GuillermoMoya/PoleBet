@@ -145,7 +145,8 @@ rentabilidad.
   de clasificación se calcula ordenando, y los mapas de cooldown solo se
   consultan por clave.
 - Todas las decisiones (abrir, cerrar, resolver) usan `t_carrera_ms`. La hora
-  real solo aparecerá en el worker para `opens_at` / `closes_at` de Pagos.
+  real solo se usa en el worker para espaciar los reenvíos y los avisos del log;
+  `opens_at` / `closes_at` de Pagos salen de `iniciada_en` (ver «Cliente de Pagos»).
 - Los tests `TestDeterminismo` corren una carrera sintética de 30 vueltas
   (sale al menos un mercado de cada plantilla) tres veces —todo junto, evento
   por evento y en lotes de tamaño variable con el reloj entre eventos— y
@@ -209,7 +210,16 @@ Mientras el mercado anunciado siga abierto (simulación `en_curso`, su `Crear`
 ya aplicado en Pagos y el reloj de carrera antes de `race_close`), el worker
 lo reenvía igual cada 5 s de hora real, para quien entra o recarga la página.
 La hora real solo decide cuándo reenviar; deja de hacerlo al aplicar el
-`Cerrar`.
+`Cerrar`. Si no hay ninguno abierto, reenvía con la misma frecuencia el último
+mercado cerrado o resuelto (con su `winning_option`, si ya la tiene) hasta que
+abra el siguiente, para que quien recarga en la observación vea su apuesta y el
+resultado (HU2-13). Solo con la simulación `en_curso`.
+
+`GET /internal/dinamica-actual` (token de servicio `X-Internal-Service-Token`,
+solo el Orquestador) devuelve ese mismo mercado vigente con el payload de
+`mercado_dinamico`, o 404 si no hay. El front lo pide al cargar como
+`GET /api/dinamica-actual` (Gateway → Orquestador → Motor), sin esperar al
+reenvío del WebSocket.
 
 ## Código
 
@@ -221,9 +231,11 @@ La hora real solo decide cuándo reenviar; deja de hacerlo al aplicar el
 | `estado.go` | Estado de carrera: orden, intervalos, vueltas, mejor vuelta, edad de llantas |
 | `plantillas.go` | Las 6 plantillas: `Evaluar(estado, evento)` y `Resolver(mercado, estado, obs)` |
 | `gestor.go` | Máquina de estados: `Avanzar(eventos, reloj) → []Accion` y `Terminar()` |
+| `mercado.go` | Tipo `Mercado` (el mercado dinámico abierto por el Gestor) |
 | `uuid.go` | UUIDv5 con la biblioteca estándar |
 | `mongo.go` | Lector de Mongo, solo lectura: simulación actual, datos de la carrera y eventos `(cursor, reloj]` |
 | `pagos.go` | Cliente de Pagos: crear, open, close y resolve con el token de servicio |
-| `worker.go` | Worker cada 500 ms: cola de acciones, recuperación, cambio de simulación y difusión |
+| `worker.go` | Worker cada 500 ms: cola de acciones, recuperación, cambio de simulación, difusión y reenvío |
+| `handler.go` | `GET /internal/dinamica-actual` para el Orquestador |
 
 Pruebas: `go test -race ./internal/dinamicas/` desde `services/motor`.

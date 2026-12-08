@@ -3,32 +3,55 @@
    nombres sin depender de como cada build los genere. Solo usa los tokens de
    estilos/tokens.css, como el resto del front. */
 
+/* Header: mismos valores que componentes/Layout.module.css (la barra de la
+   SPA). Si cambia uno, cambiar el otro. */
 .pu-header {
   display: flex;
-  align-items: center;
-  gap: 24px;
-  padding: 16px var(--page-pad);
-  border-bottom: 1px solid var(--border);
   flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 24px;
+  padding: 14px var(--page-pad);
+  border-bottom: 1px solid var(--border);
+}
+
+.pu-izquierda {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 40px;
+}
+
+.pu-derecha {
+  display: flex;
+  align-items: center;
+  gap: 12px;
 }
 
 .pu-logo {
-  display: inline-flex;
+  display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 12px;
+  min-height: var(--tap);
   color: var(--text);
-  font-family: var(--font-display);
-  font-style: italic;
-  font-weight: 800;
-  font-size: 24px;
   text-decoration: none;
 }
 
 .pu-logo-barra {
-  width: 8px;
-  height: 22px;
+  display: block;
+  width: 30px;
+  height: 16px;
   background: var(--accent);
-  transform: skewX(-12deg);
+  transform: skewX(-24deg);
+}
+
+.pu-logo-texto {
+  font-family: var(--font-display);
+  font-style: italic;
+  font-weight: 800;
+  font-size: 30px;
+  line-height: 32px;
+  letter-spacing: 1px;
 }
 
 .pu-logo-acento {
@@ -37,43 +60,89 @@
 
 .pu-nav {
   display: flex;
-  gap: 8px;
-  flex: 1;
+  flex-wrap: wrap;
+  gap: 4px 28px;
 }
 
 .pu-enlace {
   display: inline-flex;
   align-items: center;
   min-height: var(--tap);
-  padding: 0 12px;
+  border-bottom: 2px solid transparent;
   color: var(--text-muted);
-  font-family: var(--font-display);
-  font-weight: 700;
-  letter-spacing: 1px;
+  font-weight: 600;
   text-decoration: none;
-  text-transform: uppercase;
+}
+
+.pu-enlace:hover {
+  color: var(--text);
 }
 
 .pu-enlace-actual {
+  border-bottom-color: var(--accent);
   color: var(--text);
-  box-shadow: inset 0 -2px 0 var(--accent);
 }
 
-.pu-salir,
+.pu-saldo {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: var(--tap);
+  padding: 0 16px;
+  border: 1px solid #2a2a31;
+  border-radius: 999px;
+  color: var(--text);
+  font-weight: 700;
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.pu-saldo:hover {
+  border-color: var(--border-strong);
+}
+
+.pu-saldo-rombo {
+  display: block;
+  width: 9px;
+  height: 9px;
+  background: var(--accent);
+  transform: rotate(45deg);
+}
+
+.pu-avatar {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  width: var(--tap);
+  height: var(--tap);
+  border-radius: 50%;
+  background: var(--border);
+  font-weight: 700;
+  font-size: 14px;
+}
+
+.pu-salir {
+  min-height: var(--tap);
+  padding: 0 8px;
+  border: 0;
+  background: none;
+  color: var(--text-muted);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.pu-salir:hover {
+  color: var(--text);
+}
+
 .pu-actualizar {
   background: none;
   border: 0;
   color: var(--accent-text);
   font: inherit;
   cursor: pointer;
-}
-
-.pu-salir {
-  min-height: var(--tap);
-  border: 1px solid var(--border-strong);
-  border-radius: var(--radius-sm);
-  padding: 0 16px;
-  color: var(--text);
 }
 
 .pu-actualizar {

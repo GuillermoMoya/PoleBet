@@ -61,17 +61,24 @@ describe("rutas", () => {
   it("el jugador no puede entrar a /admin", () => {
     abrir("/admin", USUARIOS_SIMULADOS.player);
     expect(screen.getByRole("heading", { name: "Acceso denegado" })).toBeInTheDocument();
-    expect(screen.queryByRole("heading", { name: "Abrir un mercado" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("heading", { name: "Administración" })).not.toBeInTheDocument();
   });
 
-  it("el admin entra a /admin, una herramienta de prueba sin el header de PoleBet", async () => {
+  it("el admin entra a /admin, que lo manda a la CLI", () => {
     abrir("/admin", USUARIOS_SIMULADOS.admin);
-    expect(screen.getByRole("heading", { name: "Admin (herramienta de prueba)" })).toBeInTheDocument();
-    expect(screen.getByRole("heading", { name: "Abrir un mercado" })).toBeInTheDocument();
-    expect(screen.queryByRole("navigation", { name: "Principal" })).not.toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Administración" })).toBeInTheDocument();
+    expect(screen.getByText("docker compose run --rm cli")).toBeInTheDocument();
+    // Va dentro del Layout: el admin ve su enlace, no los del jugador.
+    expect(screen.getByRole("link", { name: "Administración" })).toBeInTheDocument();
     expect(screen.queryByRole("link", { name: "En vivo" })).not.toBeInTheDocument();
-    // Espera la carga inicial del mercado (el 404 de arriba = sin mercado).
-    expect(await screen.findByText("Ningún mercado abierto todavía.")).toBeInTheDocument();
+  });
+
+  it("/estado consulta el /health del Gateway", async () => {
+    const fetchMock = vi.fn(async () => ({ ok: true, status: 200, text: async () => '{"estado":"ok","servicio":"gateway"}' }));
+    vi.stubGlobal("fetch", fetchMock);
+    abrir("/estado", null);
+    expect(await screen.findByText('{"estado":"ok","servicio":"gateway"}')).toBeInTheDocument();
+    expect(fetchMock).toHaveBeenCalledWith("/health", expect.anything());
   });
 
   it("la raiz lleva al jugador a /carrera", async () => {

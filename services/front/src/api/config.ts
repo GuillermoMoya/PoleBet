@@ -1,18 +1,17 @@
 // Direcciones de los backends. El front no sabe de donde vienen los datos:
-// solo conoce estas URLs.
+// solo conoce estas URLs, todas del mismo origen (el API Gateway).
 //
-//   - En Docker las inyecta docker-compose en build time (VITE_PAGOS_URL,
-//     VITE_MOTOR_URL, VITE_MOTOR_WS_URL) y son absolutas.
-//   - En desarrollo (`npm run dev`) no se definen y se usa el proxy de Vite
-//     (/api/pagos y /api/motor), ver vite.config.ts.
+//   - En Docker no se define ninguna VITE_*: docker-compose no pasa build
+//     args y el Dockerfile no declara ARG, asi que la imagen usa los valores
+//     por defecto de aqui.
+//   - En desarrollo (`npm run dev`) el proxy de Vite reenvia /api al
+//     Gateway, ver vite.config.ts.
+//   - Las VITE_* opcionales (.env.example) se leen al compilar.
 
 const env = import.meta.env;
 
-export const PAGOS_URL: string = env.VITE_PAGOS_URL || "/api/pagos";
-export const MOTOR_URL: string = env.VITE_MOTOR_URL || "/api/motor";
-
-// Prototipo 2: el REST de los jugadores entra por el API Gateway, que valida
-// la sesion y lo manda al Orquestador (T2-01). Mismo origen que el front.
+// El REST entra por el API Gateway, que valida la sesion y lo manda al
+// Orquestador o a Usuarios (T2-01).
 export const API_URL = "/api";
 
 // true = mostrar la latencia de los mensajes de posiciones (demo de RNF-04).

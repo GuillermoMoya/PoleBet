@@ -1,30 +1,27 @@
-# Prototipo 2 - ArquiSoft (PoleBet) — T2-04
+# PoleBet - ArquiSoft
 #
-# Levanta TODO el prototipo con un solo comando:
+# Levanta TODO el sistema con un solo comando:
 #
 #   docker compose up --build
 #
-# Esta es la BASE del prototipo 2 (T2-04, Tomás). Los servicios de lógica que
-# todavía no tienen su implementación real corren como STUB: una imagen mínima
-# que solo responde GET /health, para que el stack entero arranque desde ya y
-# cada dueño construya su servicio encima sin tocar la topología (redes,
-# puertos, nombres y dependencias ya están decididos aquí).
+# Antes de la primera vez: cp .env.example .env, scripts/generar-certs.sh y
+# scripts/generar-llaves-identidad.sh (ver README.md de la raiz).
 #
-#   Estado por servicio:
-#     gateway        REAL  (Nginx)        -> T2-01  Tomás (login/registro/auth_request activos; falta WS)
-#     front          REAL  (Node: SPA + SSR) -> HU2-03 Misael, puerto interno 3000
-#     orquestador    REAL  (Go)           -> T2-02  Daniel (PR en revisión)
-#     usuarios       REAL  (FastAPI)      -> login, auth_request y cuentas (HU2-01/02, Misael)
-#     pagos          REAL  (FastAPI)      -> ya existía; dueño de PG Pagos
-#     pagos-consumer REAL  (misma imagen de pagos, comando placeholder) -> HU2-18 consumidor AMQP
-#     motor          REAL  (Go)           -> ya existía; lee Mongo, escribe Redis
-#     ingestor       REAL  (Go)           -> HU2-16/19 Iván; descarga OpenF1, reproduce; único que escribe Mongo
-#     admin          REAL  (FastAPI)      -> HU2-18/19/23 Iván; detrás del Gateway en /api/admin/ (T3-03)
+#   Servicios (todos implementados):
+#     gateway        Nginx           -> unica entrada: TLS, auth_request, rutas, limites por IP
+#     front          Node            -> SPA + SSR de /mi-pagina (HU2-03), puerto interno 3000; incluye el visor (HU2-15)
+#     orquestador    Go              -> coordina los flujos del jugador (T2-02)
+#     usuarios       FastAPI         -> cuentas, login, cookie de sesion e identidad firmada
+#     pagos          FastAPI         -> dueno de PG Pagos: billeteras, eventos, mercados, apuestas, ledger
+#     pagos-consumer FastAPI (misma imagen de pagos) -> consultas del admin por AMQP (HU2-20/21/22)
+#     motor          Go              -> lee Mongo, escribe Redis; mercados, apuestas, WebSocket
+#     ingestor       Go              -> HU2-16/19; descarga OpenF1, reproduce; unico que escribe Mongo
+#     admin          FastAPI         -> HU2-17/18/19/23; detras del Gateway en /api/admin/ (T3-03)
 #
 #   Cliente fuera del conteo (perfil "cli", no lo levanta `docker compose up`):
-#     cli            Rust (ratatui)       -> HU2-17 William; `docker compose run --rm cli`
+#     cli            Rust (ratatui)  -> HU2-17; `docker compose run --rm cli`
 #
-#   Infra (imágenes oficiales, ya funcionan):
+#   Infra (imagenes oficiales):
 #     postgres-usuarios, postgres-pagos, mongo, redis, rabbitmq
 #
 # Puertos publicados al host: SOLO 80 y 443, los dos del Gateway. Todo lo demás
@@ -281,9 +278,7 @@ services:
   # Lógica (interna)
   # ===========================================================================
 
-  # Orquestador — REAL (T2-02, Daniel). Coordina flujos; no tiene base propia.
-  # Se construye desde ./services/orquestador tal cual lo crea su PR, sin tocar
-  # esa carpeta, para no generar conflictos cuando el PR se mergee.
+  # Orquestador (T2-02, Daniel). Coordina flujos; no tiene base propia.
   orquestador:
     build:
       context: ./services/orquestador
@@ -325,7 +320,7 @@ services:
       - gw_backend
       - orq_backend
 
-  # Usuarios — REAL (HU2-01/02, Misael). Dueño de PG Usuarios: cuentas, login,
+  # Usuarios (HU2-01/02, Misael). Dueño de PG Usuarios: cuentas, login,
   # JWT en cookie y GET /internal/auth para el auth_request del Gateway.
   usuarios:
     build:
@@ -367,7 +362,7 @@ services:
       - admin_usuarios
       - datos_usuarios
 
-  # Pagos — REAL. Dueño de PG Pagos (tablas del P2, T2-03). Solo rutas
+  # Pagos. Dueño de PG Pagos (tablas del P2, T2-03). Solo rutas
   # /internal/*: lo llaman el Orquestador y el Motor, nunca el navegador.
   pagos:
     build:
@@ -380,6 +375,12 @@ services:
       TOKEN_DESDE_ORQUESTADOR: ${TOKEN_ORQUESTADOR_PAGOS}
       TOKEN_DESDE_MOTOR: ${TOKEN_MOTOR_PAGOS}
       COP_PER_TOKEN: ${COP_PER_TOKEN}
+      # Torneo (HU2-06/11/12). Pagos es la fuente de verdad: guarda fichas y
+      # comision en events al crear el evento y usa el % minimo apostado en el
+      # reparto del botin. El Motor recibe los mismos valores del .env.
+      EVENT_INITIAL_CHIPS: ${EVENT_INITIAL_CHIPS:-1000}
+      EVENT_COMMISSION_PCT: ${EVENT_COMMISSION_PCT:-10}
+      EVENT_MIN_WAGER_PCT: ${EVENT_MIN_WAGER_PCT:-50}
     depends_on:
       postgres-pagos:
         condition: service_healthy
@@ -399,7 +400,7 @@ services:
   # Consumidor AMQP de Pagos — misma imagen de pagos, proceso aparte.
   # HU2-21 (Guillermo): toma las consultas del administrador de RabbitMQ
   # (cola admin.consultas, prefetch 1) y responde por reply_to con
-  # correlation_id. Las publica Admin (HU2-18, Iván) cuando exista.
+  # correlation_id. Las publica Admin (HU2-18, Iván).
   pagos-consumer:
     build:
       context: ./services/pagos
@@ -420,7 +421,7 @@ services:
       - broker
       - datos_pagos
 
-  # Motor de apuestas — REAL. Lee Mongo (solo lectura), escribe Redis.
+  # Motor de apuestas. Lee Mongo (solo lectura), escribe Redis.
   motor:
     build:
       context: ./services/motor
@@ -442,11 +443,11 @@ services:
       OBSERVATION_WINDOW_SECONDS: ${OBSERVATION_WINDOW_SECONDS}
       ALLOWED_ORIGINS: ${ALLOWED_ORIGINS}
       HTTP_PORT: "8080"
-      # HU2-11: parametros del torneo para el ranking y la barra de avance.
-      # Los mismos nombres que usa Pagos (HU2-06); valores por defecto si no
-      # estan en el .env. El motor igual trae defaults internos (1000/10/50).
+      # HU2-11: parametros del torneo para el ranking en vivo y la barra de
+      # avance. La fuente de verdad es Pagos (fichas reales y reparto); el motor
+      # recibe los mismos valores del .env para que el ranking coincida. La
+      # comision no la usa el motor: solo la recibe Pagos.
       EVENT_INITIAL_CHIPS: ${EVENT_INITIAL_CHIPS:-1000}
-      EVENT_COMMISSION_PCT: ${EVENT_COMMISSION_PCT:-10}
       EVENT_MIN_WAGER_PCT: ${EVENT_MIN_WAGER_PCT:-50}
     # Escenario 4: llave PÚBLICA de Usuarios para verificar X-User-Token. Solo
     # sirve para verificar; sin ella el servicio no arranca
@@ -481,7 +482,7 @@ services:
       - datos_mongo
       - datos_redis
 
-  # Ingestor — STUB (HU2-16/19, Iván). Único que ESCRIBE en Mongo. Habla con el Broker.
+  # Ingestor (HU2-16/19, Iván). Único que ESCRIBE en Mongo. Habla con el Broker.
   ingestor:
     build:
       context: ./services/ingestor

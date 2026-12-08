@@ -18,9 +18,10 @@ export async function obtenerDinamicaActual(signal?: AbortSignal): Promise<Mensa
   }
 }
 
-// GET /api/eventos/{evento_id} (§3.4). Punto de conexion con HU2-05: si la
-// ruta aun no existe o falla, devuelve null y el panel dice "el modo se
-// confirma al apostar". Cuando HU2-05 la publique no hay que cambiar nada.
+// GET /api/eventos/{evento_id} (§3.4, HU2-05; la sirve el Orquestador,
+// internal/eventos). Si falla (red, evento inexistente) o no trae la forma
+// esperada, devuelve null y el panel dice "el modo se confirma al apostar":
+// el modo es solo informativo, el motor lo decide al apostar.
 export async function obtenerEvento(eventoId: string, signal?: AbortSignal): Promise<DetalleEvento | null> {
   try {
     const d = await http.get<DetalleEvento>("api", `/eventos/${encodeURIComponent(eventoId)}`, { signal });

@@ -299,3 +299,40 @@ func TestEventosActivosSoloLosTorneosLargadosSinCerrar(t *testing.T) {
 		t.Fatalf("tras limpiar = %v", es)
 	}
 }
+
+func TestJugadorDevuelveFichasYPuestoConEmpates(t *testing.T) {
+	a, _ := nuevoAlmacenDePrueba()
+	ctx := context.Background()
+	_ = a.InicializarTorneo(ctx, evt, []string{"u1", "u2", "u3"}, 1000)
+	_, _ = a.ReservarApuesta(ctx, evt, Reserva{ApuestaID: "b1", UsuarioID: "u3", Monto: 200, Opcion: "Sí", Multiplic: 2})
+
+	// u1 y u2 empatan con 1000 (puesto 1); u3 queda con 800 (puesto 2).
+	e, puesto, ok, err := a.Jugador(ctx, evt, "u2")
+	if err != nil || !ok || e.Fichas != 1000 || e.Apostado != 0 || puesto != 1 {
+		t.Fatalf("u2: %+v puesto=%d ok=%v err=%v", e, puesto, ok, err)
+	}
+	e, puesto, ok, err = a.Jugador(ctx, evt, "u3")
+	if err != nil || !ok || e.Fichas != 800 || e.Apostado != 200 || puesto != 2 {
+		t.Fatalf("u3: %+v puesto=%d ok=%v err=%v", e, puesto, ok, err)
+	}
+}
+
+func TestJugadorNoInscritoNoEntraAlRanking(t *testing.T) {
+	a, _ := nuevoAlmacenDePrueba()
+	ctx := context.Background()
+	_ = a.InicializarTorneo(ctx, evt, []string{"u1"}, 1000)
+
+	if _, _, ok, err := a.Jugador(ctx, evt, "intruso"); ok || err != nil {
+		t.Fatalf("no inscrito: ok=%v err=%v", ok, err)
+	}
+	if _, _, ok, err := a.Jugador(ctx, "sin-torneo", "u1"); ok || err != nil {
+		t.Fatalf("sin torneo: ok=%v err=%v", ok, err)
+	}
+	// Consultar no debe agregar a nadie (a diferencia de EstadoDe).
+	if es, _ := a.Estados(ctx, evt); len(es) != 1 {
+		t.Fatalf("el ranking cambio: %v", es)
+	}
+	if _, _, _, err := a.Jugador(ctx, "", "u1"); err != ErrPeticionInvalida {
+		t.Fatalf("evento vacio: %v", err)
+	}
+}

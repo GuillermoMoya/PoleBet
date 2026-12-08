@@ -1,5 +1,6 @@
 // Usuarios de mentira para las pruebas, uno por rol. Se pasan a
-// <AuthProvider usuarioInicial={...}> para fijar la sesion sin llamar a Pagos.
+// <AuthProvider usuarioInicial={...}> para fijar la sesion sin llamar a
+// Usuarios (GET /api/auth/me).
 // No forma parte del codigo de produccion: solo lo importan archivos *.test.
 import type { Rol, Usuario } from "./AuthContext";
 

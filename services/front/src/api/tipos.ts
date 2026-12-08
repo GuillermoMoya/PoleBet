@@ -15,10 +15,7 @@ export interface MensajeWs<T = unknown> {
 // Tipos de mensaje acordados con el motor.
 export const TIPOS_WS = {
   posiciones: "posiciones", // HU-05
-  mercadoAbierto: "mercado_abierto", // HU-11
-  mercadoCerrado: "mercado_cerrado", // HU-11
-  mercadoLiquidado: "mercado_liquidado", // HU-07
-  resultadoApuesta: "resultado_apuesta", // HU-08
+  resultadoApuesta: "resultado_apuesta", // HU2-10, HU2-13 (internal/liquidar)
   rankingTorneo: "ranking_torneo", // HU2-11
   mercadoDinamico: "mercado_dinamico", // HU2-08
 } as const;
@@ -47,56 +44,6 @@ export interface FotoPosiciones {
   actualizado_en: string; // ISO: cuando cambio el dato en la carrera
   emitido_en?: string; // ISO: cuando el motor envio el mensaje (latencia, RNF-04)
   pilotos: Piloto[];
-}
-
-// ---------------------------------------------------------------------------
-// HU-11: mercados
-// ---------------------------------------------------------------------------
-// Payload de "mercado_abierto" y "mercado_cerrado", y respuesta de
-// GET /mercados/actual y POST /mercados (services/motor/README.md).
-
-export type EstadoMercado = "abierto" | "cerrado" | "liquidado";
-
-export interface Mercado {
-  id: string;
-  carrera_id: string;
-  pregunta: string;
-  opciones: string[];
-  estado: EstadoMercado;
-  abre_en: string; // ISO
-  cierra_en: string; // ISO: fin de la ventana de apuestas
-  observa_hasta: string; // ISO: fin de la ventana de observacion
-  ahora: string; // ISO: hora del servidor al enviar (para el desfase del reloj)
-}
-
-// Lo que envia el admin para abrir un mercado.
-export interface PeticionMercado {
-  pregunta: string;
-  opciones: string[];
-  carrera_id?: string; // sin el, el motor usa la ultima carrera cargada
-}
-
-// ---------------------------------------------------------------------------
-// HU-08: resultado de la apuesta
-// ---------------------------------------------------------------------------
-// Payload de "resultado_apuesta": el motor lo envia solo al dueño de la
-// apuesta al liquidarla (services/motor/README.md). No trae saldo: los tokens
-// apostados no se devuelven y la liquidacion no lo cambia.
-
-export interface ResultadoApuesta {
-  mercado_id: string;
-  apuesta_id: string;
-  opcion: string; // lo que aposto el jugador
-  opcion_ganadora: string;
-  gano: boolean;
-  puntos_obtenidos: number; // 10 + monto x 0,5 si gano; puede tener decimales
-  puntaje_total: number; // puntos acumulados del jugador (points_total de Pagos)
-  // HU2-11: solo presentes si la apuesta fue en modo torneo. En ese caso el
-  // front muestra fichas (no puntos) y el nuevo puesto (RF-17).
-  modo?: "torneo";
-  fichas_ganadas?: number; // fichas que pago esta apuesta (0 si perdio)
-  fichas_total?: number; // saldo de fichas del jugador tras liquidar
-  puesto?: number; // puesto del jugador en el ranking tras liquidar
 }
 
 // ---------------------------------------------------------------------------
@@ -130,7 +77,7 @@ export interface RankingTorneo {
 // ---------------------------------------------------------------------------
 // Payload de "mercado_dinamico": el Gestor del motor lo difunde al abrir,
 // cerrar y resolver un mercado dinamico (services/motor/README.md, "Apuestas
-// dinamicas"). Convive con mercado_abierto/mercado_cerrado del P1.
+// dinamicas").
 
 export interface OpcionDinamica {
   opcion: string; // "Sí" o "No"
@@ -173,7 +120,8 @@ export interface RespuestaApuesta {
 // Payload de "resultado_apuesta" de los mercados dinamicos (HU2-10, HU2-13):
 // lo envia el worker de liquidar del motor solo al dueño de la apuesta
 // (services/motor/internal/liquidar, structs Resultado y ResultadoTorneo).
-// No trae puntos: el del P1 sigue siendo ResultadoApuesta.
+// Es el unico payload de "resultado_apuesta" (el del P1, con puntos, ya no
+// existe).
 
 interface ResultadoDinamicoBase {
   mercado_id: string;

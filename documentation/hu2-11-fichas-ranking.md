@@ -23,8 +23,9 @@ PostgreSQL de Pagos solo queda el resultado final (`chips_final`,
 | RNF-12 | Idempotencia: repetir una liquidación o apostar desde dos navegadores no duplica fichas. En Redis las fichas se escriben, no se suman |
 | RNF-13 | El ranking cambia en pantalla en menos de 1 s |
 
-Componentes: Motor (Go), Redis, Front (tipos del contrato; la UI va como paso
-siguiente de la HU).
+Componentes: Motor (Go), Redis, Front (tipos del contrato en
+`services/front/src/api/tipos.ts` y el panel `src/torneo/PanelRanking.tsx`, montado
+en `/carrera`).
 
 ## Dónde encaja (fronteras con el equipo)
 
@@ -51,32 +52,36 @@ HU2-06 (Michael, Pagos)        HU2-09 (Michael, Motor)        HU2-11 (esta HU)
   mercado y mercado abierto) y después llama a `Almacen.ReservarApuesta` para
   descontar las fichas. Los dos pasos son idempotentes por `bet_id`: un
   reintento del front completa lo que haya quedado a medias.
-- **HU2-12 (reparto):** lee el estado final de las fichas y lo persiste en
-  `event_entries`, y al terminar llama a `Almacen.Limpiar` (RF-16: «Redis se
-  limpia»).
+- **HU2-12 (reparto):** el worker de `internal/cierre` llama a
+  `Almacen.CerrarTorneo`, que envía las fichas finales a Pagos
+  (`POST /internal/events/{id}/close`, Pagos las guarda en `event_entries`) y solo
+  si Pagos confirma borra las claves del evento (RF-16: «Redis se limpia»).
 
-Nota: el disparo de la largada (detectar el tiempo de carrera y llamar al
-`start`) pertenece a HU2-07 (Tomás). Mientras no exista, `InicializarTorneo` se
-puede invocar manualmente para probar; no bloquea esta HU.
+La largada (ver que la simulación pasó a `en_curso` y llamar al `start`) la hace
+el Gestor de estáticas de HU2-07 (`internal/estaticas`), que después llama a
+`InicializarTorneo` con los `players` que devuelve Pagos.
 
 ## Cómo funciona
 
-El worker de liquidación de HU-07 ya consulta los mercados cerrados cuya
-observación terminó y resuelve la opción ganadora. Esta HU lo extiende: por cada
-apuesta del mercado, decide según el **modo** del contexto guardado en MongoDB:
+Los mercados del P2 (los que viven en Pagos) los liquida el worker de HU2-10
+(`internal/liquidar`, cada 5 s). Después de pagar las individuales en tokens, lista
+las apuestas `mode=torneo&status=pending` del mercado y, por cada una, escribe las
+fichas en Redis (`Almacen.LiquidarYUbicar`, vía el adaptador de `main.go` que cumple
+`liquidar.Fichas`), marca la apuesta en Pagos
+(`POST /internal/bets/torneo/{id}/settlement`) y envía `resultado_apuesta` con
+fichas y puesto. Al terminar el mercado difunde el ranking una vez. Si la apuesta
+no tiene reserva en Redis, se marca `lost` con 0 fichas (nunca se le descontaron).
+Detalle en [`hu2-10-liquidacion-individual.md`](hu2-10-liquidacion-individual.md).
 
-```
-            ┌─ modo = individual ─▶ Pagos.Liquidar (tokens)      [HU-07, sin cambios]
-apuesta ────┤
-            └─ modo = torneo ─────▶ fichas.Almacen.Liquidar (Redis) + resultado + ranking
-```
+El worker del P1 (HU-07, `internal/liquidacion`) tenía una rama de torneo que
+nunca corría; se retiró junto con el resto del mercado manual del P1 (ver
+[`limpieza-prototipo-1.md`](limpieza-prototipo-1.md)).
 
-- **Individual:** exactamente igual que antes (puntos a Pagos). No se tocó esa
-  ruta salvo para dejarla pasar.
-- **Torneo:** se paga en fichas, se marca el contexto como liquidado en MongoDB
-  (con `puntos = 0`, el torneo no usa puntos) y se envía `resultado_apuesta` con
-  fichas y puesto. Tras liquidar todas las apuestas de torneo del mercado, se
-  difunde el ranking una vez.
+Para la página del usuario (HU2-03), el Motor expone
+`GET /internal/torneos/{evento_id}/jugadores/{user_id}` →
+`{fichas, puesto, fichas_apostadas}` (`internal/torneos`, sobre
+`Almacen.Jugador`). Solo lo llama el Orquestador con su token de servicio;
+responde 404 si el jugador no está en el torneo de Redis y 503 sin Redis.
 
 ### Idempotencia (RNF-12), la decisión central
 
@@ -136,23 +141,28 @@ En `services/motor/internal/fichas`:
 | --- | --- | --- |
 | `Almacen.InicializarTorneo(evento, jugadores, fichasIniciales)` | largada (HU2-06/07) | da fichas iniciales a cada inscrito; idempotente |
 | `Almacen.ReservarApuesta(evento, Reserva)` | apostar torneo (HU2-09) | descuenta fichas; rechaza sin saldo o con contenido distinto |
-| `Almacen.Liquidar(evento, apuesta, ganó)` | worker de liquidación | acredita `monto × multiplicador` si ganó; idempotente |
-| `Almacen.LiquidarYUbicar(…)` | worker (vía adaptador) | lo anterior + fichas totales y puesto, para `resultado_apuesta` |
-| `Almacen.Limpiar(evento)` | cierre (HU2-12) | borra todas las claves del evento |
-| `Difusor.Difundir(evento)` | worker | arma y difunde el ranking por WebSocket |
+| `Almacen.Liquidar(evento, apuesta, ganó)` | worker de liquidación | acredita `monto × multiplicador` (el de la reserva) si ganó; idempotente |
+| `Almacen.LiquidarYUbicar(…)` | worker de HU2-10 (vía adaptador) | lo anterior + fichas totales y puesto, para `resultado_apuesta` |
+| `Almacen.Estados(evento)` | apostar torneo (HU2-09) | fichas y apostado de cada inscrito |
+| `Almacen.Jugador(evento, usuario)` | `GET /internal/torneos/{evento_id}/jugadores/{user_id}` (página del usuario, HU2-03) | fichas, apostado y puesto de un inscrito, sin inscribir a nadie |
+| `Almacen.EventosActivos()` | cierre (HU2-12) y reenvío del ranking | eventos con torneo en Redis |
+| `Almacen.CerrarTorneo(evento, pagos)` | cierre (HU2-12) | envía las fichas finales a Pagos y, si confirma, limpia Redis |
+| `Almacen.Limpiar(evento)` | `CerrarTorneo` | borra todas las claves del evento |
+| `Difusor.Difundir(evento)` | worker de HU2-10 y cierre | arma y difunde el ranking por WebSocket (el `botin` lo pide a Pagos, `GET /internal/events/{id}`) |
+| `Difusor.Run(ctx, ReenvioRanking)` | `main.go` (HU2-13) | reenvía el ranking de cada torneo activo cada 5 s |
 
-El worker (paquete `liquidacion`) usa una interfaz `LiquidadorTorneo` que el
-adaptador de `main.go` cumple con el `Almacen`. Así `fichas` no importa
-`liquidacion` (sin ciclo) y el liquidador de torneo es **opcional**: sin Redis el
-motor funciona igual.
+Los consumidores usan interfaces que los adaptadores de `main.go` cumplen con el
+`Almacen`: `liquidar.Fichas` (HU2-10), `apostar.Fichas` (HU2-09) y
+`torneos.Jugadores`. Así `fichas` no importa a ninguno (sin ciclos) y el torneo es
+**opcional**: sin Redis el motor funciona igual.
 
 ## Contrato WebSocket
 
 - Mensaje nuevo `ranking_torneo` (difusión a todos). Payload en el README del
   Motor y en `services/front/src/api/tipos.ts` (`RankingTorneo`).
-- `resultado_apuesta` (HU-08) gana campos opcionales para torneo: `modo`,
-  `fichas_ganadas`, `fichas_total`, `puesto`. En individual no aparecen y el
-  contrato de HU-08 (puntos/puntaje) no cambia.
+- `resultado_apuesta` de torneo (worker de HU2-10) lleva `modo: "torneo"`,
+  `fichas_ganadas`, `fichas_perdidas`, `fichas_total` y `puesto` en lugar de
+  tokens. En individual esos campos no aparecen.
 
 ## Decisiones
 
@@ -162,19 +172,13 @@ motor funciona igual.
 2. **Recalcular en vez de sumar.** Es la forma de cumplir RNF-12 sin
    transacciones distribuidas: escribir el resultado por apuesta (idempotente) y
    derivar el total. Sobrevive a reintentos y reinicios.
-3. **Modo en el contexto de la apuesta (cambio aditivo).** El contexto en
-   MongoDB gana `modo`, `multiplicador` y `evento_id`, opcionales y con valor
-   por defecto individual. Un contexto viejo se sigue liquidando como antes.
-   Esto toca código que también usa HU2-06/09 (Michael); se hizo aditivo a
-   propósito para que un merge no entre en conflicto. Si Michael guarda el modo
-   con otro nombre, se ajusta solo el decodificador de `liquidacion/mongo.go`.
-4. **Liquidador de torneo opcional en el worker.** Se inyecta con
-   `Worker.ConLiquidadorTorneo` después de `NuevoWorker`; sin él, el worker se
-   comporta como hoy. El cambio en `liquidacion.go` es mínimo y localizado para
-   no chocar con el trabajo de otros en ese archivo.
-5. **Puntos = 0 al liquidar torneo en MongoDB.** El contexto se marca liquidado
-   para no reprocesarlo, pero el torneo no usa puntos; el valor real vive en
-   Redis. La validación de coherencia de puntos de HU-07 se omite para torneo.
+3. **Historia.** La primera versión de esta HU también agregó una rama de torneo
+   al worker de liquidación del P1 (`internal/liquidacion`: `modo`,
+   `multiplicador` y `evento_id` en `apuestas_contexto` y
+   `Worker.ConLiquidadorTorneo`). Ningún flujo del P2 llegó a escribir esos
+   campos, así que la rama nunca corrió, y se retiró con el mercado manual del
+   P1 (ver [`limpieza-prototipo-1.md`](limpieza-prototipo-1.md)). Las apuestas de
+   torneo las liquida el worker de HU2-10.
 
 ## Manejo de errores e idempotencia
 
@@ -195,7 +199,7 @@ En `services/motor`, dentro de un contenedor `golang:1.25-alpine`:
 ```
 go build ./...   # compila
 go vet ./...     # sin observaciones
-go test ./...    # todos los paquetes OK, incluidos internal/fichas e internal/liquidacion
+go test ./...    # todos los paquetes OK, incluidos internal/fichas e internal/torneos
 ```
 
 Pruebas nuevas (`internal/fichas`):
@@ -215,18 +219,12 @@ de la demo conjunta).
 
 ## Límites conocidos
 
-- La **UI** del ranking y la barra en React queda como paso siguiente de la HU;
-  el contrato (tipos) ya está en el front.
-- El **disparo de la largada** (llamar al `start` de Pagos cuando llega el tiempo
-  de carrera) es de HU2-07. Hasta que exista, el torneo se inicializa a mano para
-  probar.
-- La **reserva de fichas al apostar** la invoca HU2-09; esta HU entrega la
-  operación pero no cambia el handler de apuestas (para no invadir esa historia).
-- El `multiplicador` de la apuesta de torneo debe llegar en el contexto o en la
-  reserva; si ambos faltan, la apuesta ganadora pagaría 0 (se asume que HU2-09 lo
-  guarda al reservar).
-- Recrear la base/estado: las claves de Redis se limpian con `Almacen.Limpiar`
-  (HU2-12) o expiran a las 24 h; para una demo limpia, `docker compose down -v`.
+- La **reserva de fichas al apostar** la hace HU2-09 (`internal/apostar`, con el
+  adaptador `fichasApuesta` de `main.go`), que guarda el `multiplicador` en la
+  reserva. Si una reserva no lo tuviera, la apuesta ganadora pagaría 0.
+- Recrear la base/estado: las claves de Redis se limpian con
+  `Almacen.CerrarTorneo` (HU2-12) o expiran a las 24 h; para una demo limpia,
+  `docker compose down -v`.
 
 ## Requisitos de referencia
 

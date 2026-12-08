@@ -119,7 +119,7 @@ describe("HU-02 · iniciar sesion", () => {
 
     await llenarYEnviar("admin@demo.local", "admin1234");
 
-    expect(await screen.findByRole("heading", { name: "Admin (herramienta de prueba)" })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "Administración" })).toBeInTheDocument();
     expect(screen.queryByRole("heading", { name: "Acceso denegado" })).not.toBeInTheDocument();
   });
 });
@@ -163,14 +163,14 @@ describe("HU-02 · cerrar sesion", () => {
   it("el admin sale desde /admin: cierra la sesion y vuelve al login", async () => {
     pagos({ "GET /auth/me": { status: 200, body: ADMIN }, "POST /auth/logout": { status: 204 } });
     abrir("/admin");
-    await screen.findByRole("heading", { name: "Admin (herramienta de prueba)" });
+    await screen.findByRole("heading", { name: "Administración" });
 
     fireEvent.click(screen.getByRole("button", { name: "Salir" }));
 
     await waitFor(() => expect(screen.getByRole("heading", { name: "Iniciar sesión" })).toBeInTheDocument());
     expect(llamadas("POST", "/auth/logout")).toHaveLength(1);
     // Sin sesion, volver a /admin ya no deja entrar.
-    expect(screen.queryByRole("heading", { name: "Admin (herramienta de prueba)" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("heading", { name: "Administración" })).not.toBeInTheDocument();
   });
 
   it("si Usuarios no responde al salir, igual cierra la sesion en el front", async () => {
@@ -191,6 +191,7 @@ describe("destinoTrasLogin", () => {
     ["player", "/billetera", "/billetera"],
     ["player", "/admin", "/carrera"],
     ["admin", "/carrera", "/admin"],
+    ["admin", "/eventos", "/admin"],
     ["admin", "/estado", "/estado"],
     ["player", "//sitio-malicioso.com", "/carrera"],
     ["player", "https://sitio-malicioso.com", "/carrera"],

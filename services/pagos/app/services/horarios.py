@@ -1,8 +1,9 @@
 """HU2-22 (RF-27): ganancia y volumen apostado por franja horaria y por vuelta.
 
 Sale de las apuestas individuales de bets: son las que mueven tokens. Las de
-torneo se pagan en fichas y hoy no se registran en Pagos (las guarda el Motor
-en Redis), asi que con modo=torneo el resultado sale vacio.
+torneo tambien estan en bets (mode='torneo', registrar_apuesta_torneo), pero se
+pagan en fichas y esta consulta mide tokens, asi que se excluyen a proposito y
+con modo=torneo el resultado sale vacio (documentation/hu2-22-horarios-participacion.md).
 
   - volumen  = suma de amount (incluye las apuestas aun sin resolver);
   - ganancia = suma de amount - payout, con payout nulo como 0.
