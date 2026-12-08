@@ -15,18 +15,26 @@
 #   polebet.key   llave del Gateway (secreta)
 #
 # El certificado vale para localhost y 127.0.0.1 (navegador, curl y la CLI
-# desde el host) y para gateway (la CLI dentro de Docker Compose). Si el nombre
-# con el que el cliente llama no está aquí, el cliente lo rechaza.
+# desde el host), para gateway (la CLI dentro de Docker Compose) y para
+# gateway.polebet.svc.cluster.local (su nombre dentro del cluster k3s, P4). Si
+# el nombre con el que el cliente llama no está aquí, el cliente lo rechaza.
+#
+# En el cluster (P4) se entra al Gateway por la IP del nodo servidor, en
+# Tailscale (100.x.x.x) o en la LAN. Esas IPs se agregan con CERT_IPS; si no,
+# `curl --cacert ca.crt https://<IP>` falla aunque la cadena sea válida.
 #
 # Uso, desde la raíz del repo (en Windows, con Git Bash):
 #   scripts/generar-certs.sh            # no toca certificados que ya existan
 #   scripts/generar-certs.sh --forzar   # los reemplaza (nueva CA incluida)
+#   CERT_IPS="100.101.102.103 192.168.1.7" scripts/generar-certs.sh --forzar
 #
 # Usa openssl si está instalado; si no, la imagen alpine/openssl de Docker.
 #
 # Variables opcionales:
 #   CERT_DIAS   días de validez de la CA y del certificado (por defecto 365; el
 #               Lab 5 usa 30, pero vencerían antes de terminar el semestre)
+#   CERT_IPS    IPv4 extra para el certificado, separadas por espacios o comas
+#               (las del nodo servidor del cluster en Tailscale y en la LAN)
 set -euo pipefail
 
 export MSYS_NO_PATHCONV=1 # Git Bash no debe convertir las rutas de los contenedores
@@ -35,7 +43,29 @@ cd "$(dirname "$0")/.."
 
 DIR=services/gateway/certs
 DIAS="${CERT_DIAS:-365}"
-NOMBRES="DNS:localhost, DNS:gateway, IP:127.0.0.1"
+NOMBRES="DNS:localhost, DNS:gateway, DNS:gateway.polebet.svc.cluster.local, IP:127.0.0.1"
+
+# IPs extra (CERT_IPS): se aceptan separadas por espacios o comas, y cada una
+# tiene que ser una IPv4 válida. Una IP mal escrita terminaría en un
+# certificado que no sirve, así que mejor fallar aquí.
+IPS_EXTRA=()
+CERT_IPS="${CERT_IPS:-}"
+read -r -a ips_pedidas <<<"${CERT_IPS//,/ }"
+for ip in ${ips_pedidas[@]+"${ips_pedidas[@]}"}; do
+    if [[ ! $ip =~ ^([0-9]{1,3})\.([0-9]{1,3})\.([0-9]{1,3})\.([0-9]{1,3})$ ]]; then
+        echo "CERT_IPS: '$ip' no es una IPv4" >&2
+        exit 2
+    fi
+    for octeto in "${BASH_REMATCH[@]:1}"; do
+        if ((10#$octeto > 255)); then
+            echo "CERT_IPS: '$ip' no es una IPv4" >&2
+            exit 2
+        fi
+    done
+    [[ $ip == 127.0.0.1 ]] && continue # ya va en NOMBRES
+    IPS_EXTRA+=("$ip")
+    NOMBRES+=", IP:$ip"
+done
 
 # Muestra la ayuda (las líneas de comentario del encabezado).
 ayuda() {
@@ -65,6 +95,9 @@ done
 if [[ $forzar -eq 0 && -f "$DIR/polebet.crt" && -f "$DIR/polebet.key" ]]; then
     if [[ -f "$DIR/ca.crt" ]]; then
         echo "Ya hay certificados en $DIR. Para reemplazarlos: scripts/generar-certs.sh --forzar"
+        if [[ ${#IPS_EXTRA[@]} -gt 0 ]]; then
+            echo "Para agregar las IPs de CERT_IPS hay que regenerarlos: CERT_IPS=\"${CERT_IPS}\" scripts/generar-certs.sh --forzar"
+        fi
         exit 0
     fi
     echo "Faltan certificados de la CA local; se regeneran."
@@ -138,7 +171,11 @@ chmod 644 "$DIR/ca.crt" "$DIR/polebet.crt"
 # Comprueba la cadena y cada nombre del SAN; si alguno falla, set -e corta aquí.
 ossl verify -CAfile ca.crt -verify_hostname localhost polebet.crt
 ossl verify -CAfile ca.crt -verify_hostname gateway polebet.crt
+ossl verify -CAfile ca.crt -verify_hostname gateway.polebet.svc.cluster.local polebet.crt
 ossl verify -CAfile ca.crt -verify_ip 127.0.0.1 polebet.crt
+for ip in ${IPS_EXTRA[@]+"${IPS_EXTRA[@]}"}; do
+    ossl verify -CAfile ca.crt -verify_ip "$ip" polebet.crt
+done
 
 cat <<EOF
 
@@ -149,6 +186,10 @@ Si el Gateway ya estaba arriba, reinícialo para que cargue los nuevos:
 
 Para comprobarlo sin apagar la verificación (nunca uses -k):
   curl --cacert $DIR/ca.crt https://localhost/health
+
+En el cluster (P4), los certificados llegan al Gateway como Secret: después de
+regenerarlos hay que volver a crear el Secret (scripts/k8s-secretos.sh, T4-03)
+y reiniciar el Gateway (kubectl -n polebet rollout restart deploy/gateway).
 
 En el navegador, importa $DIR/ca.crt como autoridad de confianza,
 o acepta el aviso de certificado no reconocido.
