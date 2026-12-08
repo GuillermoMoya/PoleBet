@@ -71,6 +71,20 @@ El Service del Gateway (decisiones 5 y 6 del roadmap):
 - 1 réplica, fijada al nodo servidor con `nodeSelector: {kubernetes.io/hostname: <servidor>}`. Se entra por `https://<IP del servidor>`, y la redirección 80 → 443 de `nginx.conf` funciona sin cambios.
 - La configuración de Nginx (`services/gateway/*.conf`) se monta desde un ConfigMap generado con `kubectl create configmap --from-file`. Los `.conf` del repo siguen siendo la fuente.
 
+**Rutas de montaje.** Los Secrets y ConfigMaps se montan en las mismas rutas que el compose, para no tocar código:
+
+| Archivo | Ruta | Pods |
+|---|---|---|
+| Certificado y llave del Gateway | `/etc/nginx/certs/polebet.crt`, `/etc/nginx/certs/polebet.key` | gateway |
+| Llave pública de identidad | `/etc/polebet/identidad.pub` | orquestador, motor |
+| Llave privada de identidad | `/run/secrets/identidad_llave_privada` | usuarios |
+| Scripts de arranque de Mongo (`db/mongo/init`) | `/docker-entrypoint-initdb.d` | mongo |
+
+**Nginx en Kubernetes.** `nginx.conf` usa `resolver 127.0.0.11` (el DNS de Docker), y las rutas hacen `proxy_pass` con nombres cortos. El
+resolver de Nginx no usa los dominios de búsqueda del pod, así que en el cluster hacen falta el DNS de k3s
+(`kube-dns.kube-system.svc.cluster.local`) y los nombres completos (`<servicio>.polebet.svc.cluster.local`). Se parametrizan con las
+plantillas de la imagen oficial de Nginx, para que el mismo archivo sirva en Compose y en Kubernetes (roadmap, M1 y M2; T4-04g).
+
 ## 4. Carpetas
 
 | Carpeta | Contenido | Dueño | Tarea |
