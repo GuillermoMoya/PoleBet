@@ -1,0 +1,8 @@
+# Namespace de PoleBet en el cluster k3s (P4, T4-00).
+# Todos los manifiestos de k8s/ declaran metadata.namespace: polebet.
+#
+#   kubectl apply -f k8s/namespace.yaml
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: polebet
