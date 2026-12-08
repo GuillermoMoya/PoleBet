@@ -21,7 +21,7 @@ El balanceo con `upstream` de Nginx viene del Laboratorio 7.
 | Secretos | Ninguna imagen ni ningún YAML del repo lleva secretos. Van en Secrets que crea `scripts/k8s-secretos.sh` (T4-03, William) |
 | Variables no secretas | ConfigMap del mismo script (T4-03) o `env:` en el Deployment, copiando los valores del compose |
 | Nodo caído | Todo Deployment de aplicación lleva `tolerations` de `tolerationSeconds: 30` para `node.kubernetes.io/not-ready` y `node.kubernetes.io/unreachable` (sin esto Kubernetes espera 5 minutos y el C3 no se ve como en el Laboratorio 8) |
-| Réplicas repartidas | Los Deployments con más de una réplica llevan el `podAntiAffinity` *preferred* del Laboratorio 8 (sección 6.1), con `topologyKey: kubernetes.io/hostname` |
+| Dónde corre cada cosa | Lo que tiene **una sola réplica** va fijado al nodo servidor con `nodeSelector: {kubernetes.io/hostname: <servidor>}`: Gateway, las cuatro bases (PG Usuarios, PG Pagos, Mongo, Redis) y RabbitMQ (StatefulSets), Motor, Ingestor, Usuarios (salvo que el D1 lo replique), Admin y Pagos-consumer. Lo **replicado** (Orquestador, Front, Pagos) lleva el `podAntiAffinity` *preferred* del Laboratorio 8 (sección 6.1), con `topologyKey: kubernetes.io/hostname`. Así el C3 puede tumbar cualquier agente sin perder datos. El nombre del servidor se fija en `k8s/cluster/` (T4-01) |
 
 ## 2. Servicios, puertos y dueños
 
@@ -45,7 +45,7 @@ El balanceo con `upstream` de Nginx viene del Laboratorio 7.
 Notas:
 
 - El puerto 8080 del Gateway es interno: lo usan el SSR del Front y el healthcheck. Va en `gateway-interno` (sección 3), no en el Service publicado.
-- El Motor y el Ingestor se quedan con una réplica (roadmap, "Decisiones ya tomadas").
+- El Motor y el Ingestor se quedan con una réplica (roadmap, "Decisiones ya tomadas"), fijados al servidor como todo lo que no se replica.
 - La CLI (`cli`, perfil del compose) **no se despliega**: se sigue corriendo a mano contra `https://<gateway>/api/admin`.
 - El panel de RabbitMQ (15672) no va en el Service. El escenario 3 del P3 comprueba que el Gateway no lo alcanza.
 
