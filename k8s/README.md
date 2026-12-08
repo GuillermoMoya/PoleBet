@@ -27,7 +27,7 @@ El balanceo con `upstream` de Nginx viene del Laboratorio 7.
 
 | Servicio (= nombre del Service y `app`) | Puerto | Tipo de objeto | Carpeta | Dueño |
 |---|---|---|---|---|
-| `gateway` | 80, 443 (`LoadBalancer`); 8080 en el Service `gateway-interno` | Deployment, 1 réplica en el nodo servidor | `apps/gateway/` | Misael |
+| `gateway` | 80, 443 (`LoadBalancer`); 8080 en el Service `gateway-interno` | Deployment, 1 réplica en el nodo servidor | `apps/gateway/` | Juan Diego |
 | `front` | 3000 | Deployment | `apps/front/` | Misael |
 | `orquestador` | 8081 | Deployment | `apps/orquestador/` | Misael |
 | `usuarios` | 8001 | Deployment | `apps/usuarios/` | Misael |
@@ -79,7 +79,8 @@ El Service del Gateway (decisiones 5 y 6 del roadmap):
 | `cluster/` | Comandos de instalación de k3s y Tailscale (Laboratorio 8, sección 9.2, más `--disable traefik`), guía para unir un nodo, script de arranque | Tomás | T4-01 |
 | `datos/` | PG Usuarios, Mongo, Redis, RabbitMQ | Tomás | T4-02 |
 | `red/` | NetworkPolicy (escenario 3 del P3) | Tomás | T4-01, T4-13 |
-| `apps/<servicio>/` | Deployment, Service y headless de cada app, salvo Pagos | Misael | T4-04 |
+| `apps/<servicio>/` | Deployment, Service y headless de cada app, salvo Pagos y el Gateway | Misael | T4-04 |
+| `apps/gateway/` | Deployment, Services (`gateway` y `gateway-interno`) y ConfigMap de Nginx | Juan Diego | T4-04g |
 | `apps/pagos/` | Pagos, Pagos-consumer y PG Pagos | Guillermo | T4-05, C1 |
 
 Los demás archivos compartidos:
@@ -119,7 +120,7 @@ Para no repetir `-n polebet`: `kubectl config set-context --current --namespace=
 
 Una rama por escenario a partir de `main`, en dos tandas (T4-12a y T4-12b del roadmap):
 
-- **Tanda 1 (mié 9 – jue 10):** `p4/k8s-base` (Tomás), `p4/k8s-apps` (Misael), `p4/k8s-pagos` (Guillermo, Pagos con 1 réplica).
+- **Tanda 1 (mié 9 – jue 10):** `p4/k8s-base` (Tomás), `p4/k8s-apps` (Misael; Juan Diego en `apps/gateway/`), `p4/k8s-pagos` (Guillermo, Pagos con 1 réplica).
   Con eso el sistema completo corre en Kubernetes, y desde ese `main` salen las ramas de la tanda 2.
 - **Tanda 2 (vie 11):** `p4/replicacion-pagos` (Guillermo), `p4/load-balancer` (Michael), `p4/circuit-breaker` (William),
   `p4/interoperabilidad` (Iván) y, de último, `p4/service-mesh` (Daniel).
