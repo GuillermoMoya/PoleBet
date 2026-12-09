@@ -1,0 +1,17 @@
+# Service del Ingestor: mismo nombre y puerto que en el compose. Hoy nadie lo
+# llama por HTTP (recibe las órdenes por el Broker), pero el Service registra
+# su /health y lo deja resoluble por nombre como a los demás (C2).
+apiVersion: v1
+kind: Service
+metadata:
+  name: ingestor
+  namespace: polebet
+  labels:
+    app: ingestor
+spec:
+  selector:
+    app: ingestor
+  ports:
+    - name: http
+      port: 8002
+      targetPort: http

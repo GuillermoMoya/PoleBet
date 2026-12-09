@@ -1,0 +1,80 @@
+# Front (T4-04): la SPA, el SSR de /mi-pagina y el visor de pista.
+#
+# Replicado como el Orquestador: 1 réplica en la tanda 1 y más en el D1, con el
+# podAntiAffinity "preferred" del Laboratorio 8. No lleva secretos.
+#
+# El SSR le pide los datos al Gateway por HTTP plano interno. En Kubernetes ese
+# puerto (8080) está en el Service gateway-interno y no en el Service publicado
+# del Gateway (contrato de k8s/, sección 3), por eso solo cambia GATEWAY_URL.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: front
+  namespace: polebet
+  labels:
+    app: front
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: front
+  template:
+    metadata:
+      labels:
+        app: front
+    spec:
+      automountServiceAccountToken: false
+      affinity:
+        podAntiAffinity:
+          preferredDuringSchedulingIgnoredDuringExecution:
+            - weight: 100
+              podAffinityTerm:
+                topologyKey: kubernetes.io/hostname
+                labelSelector:
+                  matchLabels:
+                    app: front
+      tolerations:
+        - key: node.kubernetes.io/not-ready
+          operator: Exists
+          effect: NoExecute
+          tolerationSeconds: 30
+        - key: node.kubernetes.io/unreachable
+          operator: Exists
+          effect: NoExecute
+          tolerationSeconds: 30
+      containers:
+        - name: front
+          image: polebet2e/polebet-front:p4
+          imagePullPolicy: Always
+          ports:
+            - name: http
+              containerPort: 3000
+          env:
+            - name: PORT
+              value: "3000"
+            - name: GATEWAY_URL
+              value: http://gateway-interno:8080
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: http
+            periodSeconds: 5
+            failureThreshold: 2
+          livenessProbe:
+            httpGet:
+              path: /health
+              port: http
+            initialDelaySeconds: 10
+            periodSeconds: 10
+            failureThreshold: 3
+          lifecycle:
+            preStop:
+              exec:
+                command: ["sleep", "5"]
+          resources:
+            requests:
+              cpu: 50m
+              memory: 96Mi
+          # La imagen ya corre con el usuario "node" (Dockerfile).
+          securityContext:
+            allowPrivilegeEscalation: false

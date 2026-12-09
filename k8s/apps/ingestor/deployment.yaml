@@ -1,0 +1,77 @@
+# Ingestor (T4-04). Único que escribe en Mongo y único con salida a Internet
+# (OpenF1): esa salida la abre la NetworkPolicy de k8s/red/ (Tomás, M6).
+#
+# Una sola réplica fijada al nodo servidor. strategy Recreate: dos Ingestores a
+# la vez consumirían las mismas órdenes de simulación del Broker.
+#
+# Para descargar una carrera, el mismo comando del README del Ingestor:
+#   kubectl exec -n polebet deploy/ingestor -- /app/ingestor descargar <session_key>
+#
+# Secretos (T4-03, scripts/k8s-secretos.sh):
+#   Secret ingestor-env   MONGO_URI, RABBITMQ_URL, OPENF1_API_KEY (puede ir vacío)
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: ingestor
+  namespace: polebet
+  labels:
+    app: ingestor
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app: ingestor
+  template:
+    metadata:
+      labels:
+        app: ingestor
+    spec:
+      automountServiceAccountToken: false
+      nodeSelector:
+        polebet/nodo: servidor
+      tolerations:
+        - key: node.kubernetes.io/not-ready
+          operator: Exists
+          effect: NoExecute
+          tolerationSeconds: 30
+        - key: node.kubernetes.io/unreachable
+          operator: Exists
+          effect: NoExecute
+          tolerationSeconds: 30
+      containers:
+        - name: ingestor
+          image: polebet2e/polebet-ingestor:p4
+          imagePullPolicy: Always
+          ports:
+            - name: http
+              containerPort: 8002
+          env:
+            - name: MONGO_DB
+              value: apuestas_db
+            - name: HTTP_PORT
+              value: "8002"
+          envFrom:
+            - secretRef:
+                name: ingestor-env
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: http
+            periodSeconds: 5
+            failureThreshold: 2
+          livenessProbe:
+            httpGet:
+              path: /health
+              port: http
+            initialDelaySeconds: 10
+            periodSeconds: 10
+            failureThreshold: 3
+          resources:
+            requests:
+              cpu: 50m
+              memory: 64Mi
+          # La imagen ya corre con el usuario "app" (Dockerfile).
+          securityContext:
+            allowPrivilegeEscalation: false

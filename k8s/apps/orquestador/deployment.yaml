@@ -1,0 +1,107 @@
+# Orquestador (T4-04). Coordina los flujos del jugador y no tiene base propia.
+#
+# Es uno de los servicios replicados: en la tanda 1 corre con 1 réplica y el D1
+# lo escala a 3 (kubectl scale deploy orquestador --replicas=3). Por eso no va
+# fijado al servidor: el podAntiAffinity "preferred" del Laboratorio 8 reparte
+# las réplicas entre nodos.
+#
+# Secretos (T4-03, scripts/k8s-secretos.sh):
+#   Secret orquestador-env     TOKEN_HACIA_USUARIOS, TOKEN_HACIA_PAGOS, TOKEN_HACIA_MOTOR
+#   ConfigMap identidad-publica  identidad.pub (llave pública de Usuarios)
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: orquestador
+  namespace: polebet
+  labels:
+    app: orquestador
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: orquestador
+  template:
+    metadata:
+      labels:
+        app: orquestador
+    spec:
+      # No llama al API de Kubernetes: sin token de la cuenta de servicio.
+      automountServiceAccountToken: false
+      affinity:
+        podAntiAffinity:
+          preferredDuringSchedulingIgnoredDuringExecution:
+            - weight: 100
+              podAffinityTerm:
+                topologyKey: kubernetes.io/hostname
+                labelSelector:
+                  matchLabels:
+                    app: orquestador
+      # Nodo caído: reprogramar a los 30 s y no a los 5 min por defecto (C3).
+      tolerations:
+        - key: node.kubernetes.io/not-ready
+          operator: Exists
+          effect: NoExecute
+          tolerationSeconds: 30
+        - key: node.kubernetes.io/unreachable
+          operator: Exists
+          effect: NoExecute
+          tolerationSeconds: 30
+      containers:
+        - name: orquestador
+          image: polebet2e/polebet-orquestador:p4
+          imagePullPolicy: Always
+          ports:
+            - name: http
+              containerPort: 8081
+          env:
+            # Mismos nombres del compose: el Service se llama igual que el servicio.
+            - name: USUARIOS_BASE_URL
+              value: http://usuarios:8001
+            - name: PAGOS_BASE_URL
+              value: http://pagos:8000
+            - name: MOTOR_BASE_URL
+              value: http://motor:8080
+            - name: IDENTIDAD_LLAVE_PUBLICA
+              value: /etc/polebet/identidad.pub
+            - name: HTTP_PORT
+              value: "8081"
+          envFrom:
+            - secretRef:
+                name: orquestador-env
+          volumeMounts:
+            - name: identidad-publica
+              mountPath: /etc/polebet/identidad.pub
+              subPath: identidad.pub
+              readOnly: true
+          # /health no consulta a otros servicios: sirve para las dos probes.
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: http
+            periodSeconds: 5
+            failureThreshold: 2
+          livenessProbe:
+            httpGet:
+              path: /health
+              port: http
+            initialDelaySeconds: 10
+            periodSeconds: 10
+            failureThreshold: 3
+          # Al borrar un pod, Kubernetes lo saca de los EndpointSlices y a la vez
+          # le manda SIGTERM. La pausa deja que el Gateway y kube-proxy dejen de
+          # enviarle tráfico antes de que el proceso se detenga (C2).
+          lifecycle:
+            preStop:
+              exec:
+                command: ["sleep", "5"]
+          resources:
+            requests:
+              cpu: 100m
+              memory: 64Mi
+          # La imagen ya corre con el usuario "app" (Dockerfile).
+          securityContext:
+            allowPrivilegeEscalation: false
+      volumes:
+        - name: identidad-publica
+          configMap:
+            name: identidad-publica

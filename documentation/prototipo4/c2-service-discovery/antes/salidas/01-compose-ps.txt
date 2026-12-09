@@ -1,0 +1,15 @@
+NAME                   IMAGE                                 COMMAND                  SERVICE             CREATED         STATUS                   PORTS
+arqui_admin            arquisoft-prototipo2-admin            "uvicorn app.main:ap…"   admin               3 minutes ago   Up 3 minutes (healthy)   8003/tcp
+arqui_front            arquisoft-prototipo2-front            "docker-entrypoint.s…"   front               3 minutes ago   Up 3 minutes (healthy)   3000/tcp
+arqui_gateway          arquisoft-prototipo2-gateway          "/docker-entrypoint.…"   gateway             3 minutes ago   Up 2 minutes (healthy)   0.0.0.0:80->80/tcp, [::]:80->80/tcp, 0.0.0.0:443->443/tcp, [::]:443->443/tcp
+arqui_ingestor         arquisoft-prototipo2-ingestor         "/app/ingestor servi…"   ingestor            3 minutes ago   Up 2 minutes (healthy)   8002/tcp
+arqui_mongo            mongo:7                               "docker-entrypoint.s…"   mongo               3 minutes ago   Up 3 minutes (healthy)   27017/tcp
+arqui_motor            arquisoft-prototipo2-motor            "/app/motor"             motor               3 minutes ago   Up 2 minutes (healthy)   8080/tcp
+arqui_orquestador      arquisoft-prototipo2-orquestador      "/app/orquestador"       orquestador         3 minutes ago   Up 2 minutes (healthy)   8081/tcp
+arqui_pagos            arquisoft-prototipo2-pagos            "uvicorn app.main:ap…"   pagos               3 minutes ago   Up 3 minutes (healthy)   8000/tcp
+arqui_pagos_consumer   arquisoft-prototipo2-pagos-consumer   "python -m app.consu…"   pagos-consumer      3 minutes ago   Up 3 minutes             8000/tcp
+arqui_pg_pagos         postgres:17-alpine                    "docker-entrypoint.s…"   postgres-pagos      3 minutes ago   Up 3 minutes (healthy)   5432/tcp
+arqui_pg_usuarios      postgres:17-alpine                    "docker-entrypoint.s…"   postgres-usuarios   3 minutes ago   Up 3 minutes (healthy)   5432/tcp
+arqui_rabbitmq         rabbitmq:3.13-management-alpine       "docker-entrypoint.s…"   rabbitmq            2 weeks ago     Up 3 minutes (healthy)   4369/tcp, 5671-5672/tcp, 15671-15672/tcp, 15691-15692/tcp, 25672/tcp
+arqui_redis            redis:7-alpine                        "docker-entrypoint.s…"   redis               3 minutes ago   Up 3 minutes (healthy)   6379/tcp
+arqui_usuarios         arquisoft-prototipo2-usuarios         "uvicorn app.main:ap…"   usuarios            3 minutes ago   Up 3 minutes (healthy)   8001/tcp

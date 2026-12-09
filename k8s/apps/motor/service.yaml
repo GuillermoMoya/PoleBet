@@ -1,0 +1,16 @@
+# Service del Motor: mismo nombre y puerto que en el compose. Lo llaman el
+# Gateway (WebSocket de /api/ws) y el Orquestador.
+apiVersion: v1
+kind: Service
+metadata:
+  name: motor
+  namespace: polebet
+  labels:
+    app: motor
+spec:
+  selector:
+    app: motor
+  ports:
+    - name: http
+      port: 8080
+      targetPort: http

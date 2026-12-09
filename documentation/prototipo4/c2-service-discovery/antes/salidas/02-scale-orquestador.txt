@@ -1,0 +1,1 @@
+WARNING: The "orquestador" service is using the custom container name "arqui_orquestador". Docker requires each container to have a unique name. Remove the custom name to scale the service

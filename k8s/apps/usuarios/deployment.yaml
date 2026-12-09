@@ -1,0 +1,96 @@
+# Usuarios (T4-04): cuentas, login, cookie de sesión y GET /internal/auth para
+# el auth_request del Gateway. Dueño de PG Usuarios.
+#
+# Una réplica, fijada al nodo servidor como todo lo que no se replica (contrato
+# de k8s/, sección 1). Si el D1 decide replicarlo, se quita el nodeSelector y se
+# agrega el mismo podAntiAffinity del Orquestador.
+#
+# Secretos (T4-03, scripts/k8s-secretos.sh):
+#   Secret usuarios-env        DATABASE_URL, JWT_SECRET, TOKEN_DESDE_ORQUESTADOR,
+#                              ADMIN_EMAIL, ADMIN_PASSWORD
+#   Secret identidad-privada   identidad_llave_privada (solo este pod la recibe)
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: usuarios
+  namespace: polebet
+  labels:
+    app: usuarios
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: usuarios
+  template:
+    metadata:
+      labels:
+        app: usuarios
+    spec:
+      automountServiceAccountToken: false
+      nodeSelector:
+        polebet/nodo: servidor
+      tolerations:
+        - key: node.kubernetes.io/not-ready
+          operator: Exists
+          effect: NoExecute
+          tolerationSeconds: 30
+        - key: node.kubernetes.io/unreachable
+          operator: Exists
+          effect: NoExecute
+          tolerationSeconds: 30
+      containers:
+        - name: usuarios
+          image: polebet2e/polebet-usuarios:p4
+          imagePullPolicy: Always
+          ports:
+            - name: http
+              containerPort: 8001
+          env:
+            - name: SESSION_COOKIE_SECURE
+              value: "true"
+            - name: JWT_EXPIRE_MINUTES
+              value: "120"
+            - name: IDENTIDAD_LLAVE_PRIVADA
+              value: /run/secrets/identidad_llave_privada
+            - name: ADMIN_NAME
+              value: Administrador
+          envFrom:
+            - secretRef:
+                name: usuarios-env
+          volumeMounts:
+            # Misma ruta que el secret del compose (contrato de k8s/, sección 3).
+            - name: identidad-privada
+              mountPath: /run/secrets/identidad_llave_privada
+              subPath: identidad_llave_privada
+              readOnly: true
+          # /health responde 503 si PostgreSQL no contesta: el pod sale del
+          # Service mientras la base no está. La liveness tiene más margen para
+          # no reiniciar el proceso por una caída corta de la base.
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: http
+            periodSeconds: 5
+            failureThreshold: 2
+          livenessProbe:
+            httpGet:
+              path: /health
+              port: http
+            initialDelaySeconds: 20
+            periodSeconds: 10
+            failureThreshold: 6
+          lifecycle:
+            preStop:
+              exec:
+                command: ["sleep", "5"]
+          resources:
+            requests:
+              cpu: 100m
+              memory: 128Mi
+          securityContext:
+            allowPrivilegeEscalation: false
+      volumes:
+        - name: identidad-privada
+          secret:
+            secretName: identidad-privada
+            defaultMode: 0400

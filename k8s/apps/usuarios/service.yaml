@@ -1,0 +1,16 @@
+# Service de Usuarios: mismo nombre y puerto que en el compose. Lo llaman el
+# Gateway (auth_request y login), el Orquestador y Admin.
+apiVersion: v1
+kind: Service
+metadata:
+  name: usuarios
+  namespace: polebet
+  labels:
+    app: usuarios
+spec:
+  selector:
+    app: usuarios
+  ports:
+    - name: http
+      port: 8001
+      targetPort: http

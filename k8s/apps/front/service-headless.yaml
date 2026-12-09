@@ -1,0 +1,17 @@
+# Service headless del Front (D1): una IP por pod listo, para el upstream
+# front del Gateway. Nombre completo: front-headless.polebet.svc.cluster.local
+apiVersion: v1
+kind: Service
+metadata:
+  name: front-headless
+  namespace: polebet
+  labels:
+    app: front
+spec:
+  clusterIP: None
+  selector:
+    app: front
+  ports:
+    - name: http
+      port: 3000
+      targetPort: http

@@ -1,0 +1,19 @@
+# Service headless del Orquestador (D1 y C2). Sin IP virtual: CoreDNS responde
+# con una IP por cada pod listo, y el upstream de Nginx del Gateway reparte
+# entre ellas con least_conn. Nombre completo para Nginx:
+#   orquestador-headless.polebet.svc.cluster.local
+apiVersion: v1
+kind: Service
+metadata:
+  name: orquestador-headless
+  namespace: polebet
+  labels:
+    app: orquestador
+spec:
+  clusterIP: None
+  selector:
+    app: orquestador
+  ports:
+    - name: http
+      port: 8081
+      targetPort: http

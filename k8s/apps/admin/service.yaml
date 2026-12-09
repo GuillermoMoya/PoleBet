@@ -1,0 +1,16 @@
+# Service de Admin: ClusterIP, sin exposición fuera del cluster. Solo lo
+# alcanza el Gateway en /api/admin (escenario 2 del P3).
+apiVersion: v1
+kind: Service
+metadata:
+  name: admin
+  namespace: polebet
+  labels:
+    app: admin
+spec:
+  selector:
+    app: admin
+  ports:
+    - name: http
+      port: 8003
+      targetPort: http

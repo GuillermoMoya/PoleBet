@@ -1,0 +1,7 @@
+intento 1: HTTP 502
+intento 2: HTTP 502
+intento 3: HTTP 502
+intento 4: HTTP 502
+intento 5: HTTP 502
+(se espera 502: el Gateway sigue mandando al contenedor caído)
+NAME      IMAGE     COMMAND   SERVICE   CREATED   STATUS    PORTS

@@ -1,0 +1,105 @@
+# Motor de apuestas (T4-04). Una sola réplica: guarda estado en memoria (hub
+# del WebSocket, temporizadores de mercados y workers con ticker), así que se
+# queda fijado al nodo servidor y se documenta como limitación conocida.
+#
+# strategy Recreate: al actualizar la imagen se detiene el pod viejo antes de
+# crear el nuevo. Con RollingUpdate habría dos Motores a la vez por unos
+# segundos, cada uno con sus workers abriendo y cerrando los mismos mercados.
+#
+# Secretos (T4-03, scripts/k8s-secretos.sh):
+#   Secret motor-env             MONGO_URI, TOKEN_DESDE_ORQUESTADOR, TOKEN_HACIA_PAGOS
+#   ConfigMap identidad-publica  identidad.pub (llave pública de Usuarios)
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: motor
+  namespace: polebet
+  labels:
+    app: motor
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app: motor
+  template:
+    metadata:
+      labels:
+        app: motor
+    spec:
+      automountServiceAccountToken: false
+      nodeSelector:
+        polebet/nodo: servidor
+      tolerations:
+        - key: node.kubernetes.io/not-ready
+          operator: Exists
+          effect: NoExecute
+          tolerationSeconds: 30
+        - key: node.kubernetes.io/unreachable
+          operator: Exists
+          effect: NoExecute
+          tolerationSeconds: 30
+      containers:
+        - name: motor
+          image: polebet2e/polebet-motor:p4
+          imagePullPolicy: Always
+          ports:
+            - name: http
+              containerPort: 8080
+          env:
+            - name: MONGO_DB
+              value: apuestas_db
+            - name: REDIS_URL
+              value: redis://redis:6379/0
+            - name: IDENTIDAD_LLAVE_PUBLICA
+              value: /etc/polebet/identidad.pub
+            - name: PAGOS_BASE_URL
+              value: http://pagos:8000
+            - name: BETTING_WINDOW_SECONDS
+              value: "30"
+            - name: OBSERVATION_WINDOW_SECONDS
+              value: "60"
+            # Con el Gateway como única entrada, el front y el WebSocket comparten
+            # origen y el Motor los acepta sin esta lista (ver .env.example).
+            - name: ALLOWED_ORIGINS
+              value: https://localhost,https://127.0.0.1
+            - name: HTTP_PORT
+              value: "8080"
+            - name: EVENT_INITIAL_CHIPS
+              value: "1000"
+            - name: EVENT_MIN_WAGER_PCT
+              value: "50"
+          envFrom:
+            - secretRef:
+                name: motor-env
+          volumeMounts:
+            - name: identidad-publica
+              mountPath: /etc/polebet/identidad.pub
+              subPath: identidad.pub
+              readOnly: true
+          # /health responde 503 si MongoDB no contesta.
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: http
+            periodSeconds: 5
+            failureThreshold: 2
+          livenessProbe:
+            httpGet:
+              path: /health
+              port: http
+            initialDelaySeconds: 15
+            periodSeconds: 10
+            failureThreshold: 6
+          resources:
+            requests:
+              cpu: 100m
+              memory: 64Mi
+          # La imagen ya corre con el usuario "app" (Dockerfile).
+          securityContext:
+            allowPrivilegeEscalation: false
+      volumes:
+        - name: identidad-publica
+          configMap:
+            name: identidad-publica

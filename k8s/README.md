@@ -21,7 +21,7 @@ El balanceo con `upstream` de Nginx viene del Laboratorio 7.
 | Secretos | Ninguna imagen ni ningún YAML del repo lleva secretos. Van en Secrets que crea `scripts/k8s-secretos.sh` (T4-03, William) |
 | Variables no secretas | ConfigMap del mismo script (T4-03) o `env:` en el Deployment, copiando los valores del compose |
 | Nodo caído | Todo Deployment de aplicación lleva `tolerations` de `tolerationSeconds: 30` para `node.kubernetes.io/not-ready` y `node.kubernetes.io/unreachable` (sin esto Kubernetes espera 5 minutos y el C3 no se ve como en el Laboratorio 8) |
-| Dónde corre cada cosa | Lo que tiene **una sola réplica** va fijado al nodo servidor con `nodeSelector: {kubernetes.io/hostname: <servidor>}`: Gateway, las cuatro bases (PG Usuarios, PG Pagos, Mongo, Redis) y RabbitMQ (StatefulSets), Motor, Ingestor, Usuarios (salvo que el D1 lo replique), Admin y Pagos-consumer. Lo **replicado** (Orquestador, Front, Pagos) lleva el `podAntiAffinity` *preferred* del Laboratorio 8 (sección 6.1), con `topologyKey: kubernetes.io/hostname`. Así el C3 puede tumbar cualquier agente sin perder datos. El nombre del servidor se fija en `k8s/cluster/` (T4-01) |
+| Dónde corre cada cosa | Lo que tiene **una sola réplica** va fijado al nodo servidor con `nodeSelector: {polebet/nodo: servidor}`: Gateway, las cuatro bases (PG Usuarios, PG Pagos, Mongo, Redis) y RabbitMQ (StatefulSets), Motor, Ingestor, Usuarios (salvo que el D1 lo replique), Admin y Pagos-consumer. Lo **replicado** (Orquestador, Front, Pagos) lleva el `podAntiAffinity` *preferred* del Laboratorio 8 (sección 6.1), con `topologyKey: kubernetes.io/hostname`. Así el C3 puede tumbar cualquier agente sin perder datos. El servidor se marca una vez con `kubectl label node <servidor> polebet/nodo=servidor` (T4-01); con una etiqueta en vez del hostname, los mismos YAML sirven en el cluster y en el k3s de un nodo del plan B |
 
 ## 2. Servicios, puertos y dueños
 
@@ -68,7 +68,7 @@ El Service del Gateway (decisiones 5 y 6 del roadmap):
 
 - `type: LoadBalancer`, con los puertos 80 y 443. El ServiceLB que trae k3s los publica en el nodo; por eso k3s se instala con `--disable traefik`, para que Traefik no los ocupe. El 8080 interno (HTTP plano) va en un Service `ClusterIP` aparte, `gateway-interno`, porque si fuera en el `LoadBalancer` quedaría publicado en el nodo y rompería los escenarios 1 y 2. Es la única excepción a "mismo nombre que el compose": el Deployment del Front pone `GATEWAY_URL: http://gateway-interno:8080` (solo cambia la variable, no el código).
 - `externalTrafficPolicy: Local`: el Gateway ve la IP real del cliente, que necesita el rate limiting del escenario 5.
-- 1 réplica, fijada al nodo servidor con `nodeSelector: {kubernetes.io/hostname: <servidor>}`. Se entra por `https://<IP del servidor>`, y la redirección 80 → 443 de `nginx.conf` funciona sin cambios.
+- 1 réplica, fijada al nodo servidor con `nodeSelector: {polebet/nodo: servidor}`. Se entra por `https://<IP del servidor>`, y la redirección 80 → 443 de `nginx.conf` funciona sin cambios.
 - La configuración de Nginx (`services/gateway/*.conf`) se monta desde un ConfigMap generado con `kubectl create configmap --from-file`. Los `.conf` del repo siguen siendo la fuente.
 
 **Rutas de montaje.** Los Secrets y ConfigMaps se montan en las mismas rutas que el compose, para no tocar código:
