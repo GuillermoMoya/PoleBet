@@ -1,0 +1,43 @@
+# 01 - Manifiestos de main (7eaafb9) en dry-run de cliente (no se aplicaron al cluster)
+# kubectl apply --dry-run=client -f k8s/namespace.yaml -f k8s/datos/ -f k8s/apps/ -f k8s/red/ --recursive -o json | (tabla)
+
+KIND         NOMBRE                 TIPO       CLUSTER-IP PUERTOS / hostNetwork / hostPorts
+Service      mongo                  ClusterIP  None       27017
+StatefulSet  mongo                                        hostNetwork=False hostPorts=ninguno
+Service      postgres-usuarios      ClusterIP  None       5432
+StatefulSet  postgres-usuarios                            hostNetwork=False hostPorts=ninguno
+Service      rabbitmq               ClusterIP  None       5672
+StatefulSet  rabbitmq                                     hostNetwork=False hostPorts=ninguno
+Service      redis                  ClusterIP  None       6379
+StatefulSet  redis                                        hostNetwork=False hostPorts=ninguno
+Deployment   admin                                        hostNetwork=False hostPorts=ninguno
+Service      admin                  ClusterIP  auto       8003
+Deployment   front                                        hostNetwork=False hostPorts=ninguno
+Service      front-headless         ClusterIP  None       3000
+Service      front                  ClusterIP  auto       3000
+Deployment   ingestor                                     hostNetwork=False hostPorts=ninguno
+Service      ingestor               ClusterIP  auto       8002
+Deployment   motor                                        hostNetwork=False hostPorts=ninguno
+Service      motor                  ClusterIP  auto       8080
+Deployment   orquestador                                  hostNetwork=False hostPorts=ninguno
+Service      orquestador-headless   ClusterIP  None       8081
+Service      orquestador            ClusterIP  auto       8081
+Deployment   usuarios                                     hostNetwork=False hostPorts=ninguno
+Service      usuarios               ClusterIP  auto       8001
+NetworkPolicy default-deny-ingress
+NetworkPolicy default-deny-egress
+NetworkPolicy allow-dns
+NetworkPolicy allow-egress-interno
+NetworkPolicy gateway
+NetworkPolicy front
+NetworkPolicy orquestador
+NetworkPolicy usuarios
+NetworkPolicy motor
+NetworkPolicy pagos
+NetworkPolicy admin
+NetworkPolicy postgres-usuarios
+NetworkPolicy postgres-pagos
+NetworkPolicy mongo
+NetworkPolicy redis
+NetworkPolicy rabbitmq
+NetworkPolicy ingestor-egress-internet

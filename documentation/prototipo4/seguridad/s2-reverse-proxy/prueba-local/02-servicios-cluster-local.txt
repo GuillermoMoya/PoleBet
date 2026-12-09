@@ -1,0 +1,28 @@
+# 02 - Cluster local (k3s v1.37.3+k3s1, un nodo, Linkerd de la T4-08). Sin el namespace polebet.
+$ kubectl get svc -A -o custom-columns=NS,NOMBRE,TIPO,PUERTOS
+NS            NOMBRE                      TIPO        PUERTOS
+d2-proto      pagos                       ClusterIP   8000
+d2-proto      postgres                    ClusterIP   5432
+d2-proto      redis                       ClusterIP   6379
+default       kubernetes                  ClusterIP   443
+kube-system   kube-dns                    ClusterIP   53,53,9153
+kube-system   metrics-server              ClusterIP   443
+linkerd-viz   metrics-api                 ClusterIP   8085
+linkerd-viz   prometheus                  ClusterIP   9090
+linkerd-viz   tap                         ClusterIP   8088,443
+linkerd-viz   tap-injector                ClusterIP   443
+linkerd-viz   web                         ClusterIP   8084,9994
+linkerd       linkerd-dst                 ClusterIP   8086
+linkerd       linkerd-dst-headless        ClusterIP   8086
+linkerd       linkerd-identity            ClusterIP   8080
+linkerd       linkerd-identity-headless   ClusterIP   8080
+linkerd       linkerd-policy              ClusterIP   8090
+linkerd       linkerd-policy-validator    ClusterIP   443
+linkerd       linkerd-proxy-injector      ClusterIP   443
+linkerd       linkerd-sp-validator        ClusterIP   443
+
+$ kubectl get svc -A -o jsonpath=(todo lo que no sea ClusterIP)
+(sin salida: ningún NodePort ni LoadBalancer)
+
+$ kubectl get pods -A (hostNetwork o hostPort)
+(sin salida: ningún pod con hostNetwork ni hostPort; todavía no hay svclb-gateway porque no hay Gateway)

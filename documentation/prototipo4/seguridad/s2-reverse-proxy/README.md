@@ -350,6 +350,9 @@ incluye `admin.conf`, así que `/api/admin/health` cae en el `location /api/` de
 `HTTP/1.1 401 Unauthorized` (wget sale con `exit=1`). Así el HTTP plano interno no
 sirve como atajo a Admin.
 
+Criterio: lo que importa es que **no** aparezca `{"servicio":"admin"}` ni ninguna
+otra respuesta de Admin. Un 401, o un 404 del Orquestador, también cuentan como OK.
+
 | PC | Captura |
 |---|---|
 | PC1 | `img/pc1-06-admin-desde-pods.png` |
@@ -443,6 +446,16 @@ existen en ninguna rama. No se supone cómo serán; en el PC1 se revisa:
 | El ConfigMap no tapa `endurecimiento.conf` | prueba 5 (`curl -sI` por 443 y 80) y `nginx -T \| grep server_tokens` | `Server: nginx` sin versión; `server_tokens off;` |
 | La llave de la CA no entra al Gateway | `kubectl -n polebet exec deploy/gateway -- ls /etc/nginx/certs` | Solo `polebet.crt` y `polebet.key` (nunca `ca.key` ni `ca.crt`) |
 | Sin `hostPort` ni `hostNetwork` en el pod del Gateway | filtro de pods de la prueba 1 | Solo los `svclb-gateway-*` de `kube-system` |
+
+## Prueba local (antes del PC1)
+
+En [`prueba-local/`](prueba-local/README.md) están las salidas de lo que se pudo
+comprobar en el k3s de una laptop con los manifiestos de `main` (`7eaafb9`), sin
+modificarlos. **No es un punto de control oficial.** Faltaron los manifiestos del
+Gateway (T4-04g) y `scripts/k8s-secretos.sh` (T4-03), así que solo se comprobó la
+prueba 1 sobre los manifiestos (todo `ClusterIP`, sin `hostPort` ni `hostNetwork`) y
+que en el cluster vivo `linkerd` y `linkerd-viz` no exponen nada. Las demás
+pruebas quedan listas para el PC1.
 
 ## Cuándo se corre
 
