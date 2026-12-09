@@ -1,0 +1,77 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: postgres-usuarios
+  namespace: polebet
+  labels:
+    app: postgres-usuarios
+spec:
+  clusterIP: None
+  selector:
+    app: postgres-usuarios
+  ports:
+    - name: postgres
+      port: 5432
+      targetPort: 5432
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: postgres-usuarios
+  namespace: polebet
+  labels:
+    app: postgres-usuarios
+spec:
+  serviceName: postgres-usuarios
+  replicas: 1
+  selector:
+    matchLabels:
+      app: postgres-usuarios
+  template:
+    metadata:
+      labels:
+        app: postgres-usuarios
+    spec:
+      # Los pods de una sola replica van al nodo servidor. Se usa la etiqueta
+      # polebet/nodo en vez de un hostname concreto: asi los mismos YAML sirven
+      # en el cluster y en el k3s de un nodo. El servidor se marca con
+      # `kubectl label node <nodo> polebet/nodo=servidor`.
+      nodeSelector:
+        polebet/nodo: servidor
+      containers:
+        - name: postgres
+          image: postgres:17-alpine
+          ports:
+            - containerPort: 5432
+              name: postgres
+          envFrom:
+            - secretRef:
+                name: postgres-usuarios
+          volumeMounts:
+            - name: data
+              mountPath: /var/lib/postgresql/data
+          # pg_isready sin -U/-d: Kubernetes no expande $(VAR) cuando la variable
+          # llega por envFrom, solo con env. Sin argumentos comprueba igual que el
+          # servidor acepta conexiones, que es lo que necesita el probe.
+          readinessProbe:
+            exec:
+              command: ["pg_isready"]
+            initialDelaySeconds: 5
+            periodSeconds: 5
+            timeoutSeconds: 5
+            failureThreshold: 10
+          livenessProbe:
+            exec:
+              command: ["pg_isready"]
+            initialDelaySeconds: 30
+            periodSeconds: 10
+            timeoutSeconds: 5
+            failureThreshold: 6
+  volumeClaimTemplates:
+    - metadata:
+        name: data
+      spec:
+        accessModes: ["ReadWriteOnce"]
+        resources:
+          requests:
+            storage: 1Gi

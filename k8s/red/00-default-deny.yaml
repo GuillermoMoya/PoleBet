@@ -1,0 +1,62 @@
+# Segmentacion: default deny de ingress y de egress.
+#
+# Ingress: ningun pod recibe trafico salvo lo que permiten apps.yaml y datos.yaml.
+#
+# Egress: se cierra por defecto para que solo el Ingestor salga a Internet (M6).
+# Como un deny de egress tambien cortaria el DNS y la comunicacion entre
+# servicios, se reabren los dos de forma transversal:
+#   - allow-dns: todos los pods resuelven contra CoreDNS (53 UDP/TCP).
+#   - allow-egress-interno: todos los pods hablan con otros pods del namespace.
+# La salida a Internet queda cerrada salvo la regla del Ingestor (egress.yaml).
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: default-deny-ingress
+  namespace: polebet
+spec:
+  podSelector: {}
+  policyTypes:
+    - Ingress
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: default-deny-egress
+  namespace: polebet
+spec:
+  podSelector: {}
+  policyTypes:
+    - Egress
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: allow-dns
+  namespace: polebet
+spec:
+  podSelector: {}
+  policyTypes:
+    - Egress
+  egress:
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: kube-system
+      ports:
+        - protocol: UDP
+          port: 53
+        - protocol: TCP
+          port: 53
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: allow-egress-interno
+  namespace: polebet
+spec:
+  podSelector: {}
+  policyTypes:
+    - Egress
+  egress:
+    - to:
+        - podSelector: {}

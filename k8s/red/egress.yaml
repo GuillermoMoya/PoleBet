@@ -1,0 +1,27 @@
+# Salida a Internet del Ingestor hacia OpenF1 (M6).
+#
+# OpenF1 no tiene IPs fijas, asi que se permite 0.0.0.0/0 en el 443, excepto los
+# rangos internos de k3s (pods 10.42.0.0/16 y Services 10.43.0.0/16): ese trafico
+# es interno y lo gobiernan las otras politicas, no debe tratarse como Internet.
+# El DNS del Ingestor lo cubre allow-dns.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: ingestor-egress-internet
+  namespace: polebet
+spec:
+  podSelector:
+    matchLabels:
+      app: ingestor
+  policyTypes:
+    - Egress
+  egress:
+    - to:
+        - ipBlock:
+            cidr: 0.0.0.0/0
+            except:
+              - 10.42.0.0/16
+              - 10.43.0.0/16
+      ports:
+        - protocol: TCP
+          port: 443
