@@ -19,6 +19,10 @@ Todos los Deployments llevan:
 
 Además, Pagos tiene:
 
+- `startupProbe` contra `/health` (hasta ~90 s): cubre el arranque. Pagos espera a PostgreSQL hasta 60 s
+  (`wait_for_db`) antes de escuchar; hasta que esta sonda tiene éxito, la liveness y la readiness no corren,
+  así que un arranque lento (la base aún creándose en el primer despliegue) no reinicia el pod. Sin ella, la
+  liveness mataba el pod en bucle (`CrashLoopBackOff`), como se vio en la prueba local del C1;
 - `readinessProbe` y `livenessProbe` contra `/health`, que responde 503 si PG Pagos no contesta. La liveness
   tiene margen (6 fallos) para no reiniciarlo por una caída corta de la base;
 - `preStop` de 5 s: el pod sale de los EndpointSlices antes de detenerse, así que un borrado no le cuesta
