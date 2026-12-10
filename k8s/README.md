@@ -84,6 +84,7 @@ El Service del Gateway (decisiones 5 y 6 del roadmap):
 resolver de Nginx no usa los dominios de búsqueda del pod, así que en el cluster hacen falta el DNS de k3s
 (`kube-dns.kube-system.svc.cluster.local`) y los nombres completos (`<servicio>.polebet.svc.cluster.local`). Se parametrizan con las
 plantillas de la imagen oficial de Nginx, para que el mismo archivo sirva en Compose y en Kubernetes (roadmap, M1 y M2; T4-04g).
+Las variables son `GATEWAY_RESOLVER` y `GATEWAY_SUFIJO_DNS` (detalle en `services/gateway/README.md`).
 
 ## 4. Carpetas
 

@@ -1,0 +1,29 @@
+# Service publicado del Gateway (decisiones 5 y 6 del roadmap). Es el único
+# Service del namespace que sale del cluster (S2).
+#
+# - LoadBalancer: el ServiceLB de k3s publica el 80 y el 443 en el nodo. Por eso
+#   k3s se instala con --disable traefik. El 80 solo redirige a HTTPS (S1).
+# - Solo 80 y 443. El 8080 (HTTP plano) va en gateway-interno, nunca aquí.
+# - externalTrafficPolicy: Local: el tráfico entra solo por el nodo donde corre
+#   el Gateway (el servidor) y Nginx ve la IP real del cliente, que necesita el
+#   rate limiting por IP del S5. Con Cluster, todos los clientes compartirían
+#   la IP del nodo y un atacante bloquearía a todos.
+apiVersion: v1
+kind: Service
+metadata:
+  name: gateway
+  namespace: polebet
+  labels:
+    app: gateway
+spec:
+  type: LoadBalancer
+  externalTrafficPolicy: Local
+  selector:
+    app: gateway
+  ports:
+    - name: http
+      port: 80
+      targetPort: http
+    - name: https
+      port: 443
+      targetPort: https

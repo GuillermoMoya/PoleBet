@@ -10,17 +10,37 @@ Gateway). Es el único servicio con puertos publicados al host.
 | --- | --- | --- |
 | **443** | host | HTTPS (TLS, escenario 1). Toda la entrada real |
 | **80** | host | solo redirige a HTTPS (`301`) |
-| **8080** | interno (red `borde`) | HTTP sin TLS para el SSR del Front (`GATEWAY_URL=http://gateway:8080`) y el healthcheck. Sin `/api/admin/`. No se publica |
+| **8080** | interno (red `borde`) | HTTP sin TLS para el SSR del Front (`GATEWAY_URL=http://gateway:8080`; en Kubernetes, `http://gateway-interno:8080`) y el healthcheck. Sin `/api/admin/`. No se publica |
 
 ## Archivos (T3-01: uno por responsabilidad)
 
-| Archivo | Va a | Contenido | Escenario |
+| Archivo | Queda en | Contenido | Escenario |
 | --- | --- | --- | --- |
 | `nginx.conf` | `conf.d/default.conf` (nivel http) | servers, puertos y TLS | 1 (Juan Diego) |
-| `rutas.conf` | `polebet/` (dentro de los servers 443 y 8080) | rutas de los jugadores | compartido |
-| `admin.conf` | `polebet/` (solo dentro del server 443) | `/api/admin/` → Admin | 2 (Daniel) |
+| `rutas.conf` | `conf.d/polebet/` (dentro de los servers 443 y 8080) | rutas de los jugadores | compartido |
+| `admin.conf` | `conf.d/polebet/` (solo dentro del server 443) | `/api/admin/` → Admin | 2 (Daniel) |
 | `endurecimiento.conf` | `conf.d/` (nivel http) | `server_tokens off` (no revelar la versión) | 2 (Daniel) |
 | `limites-zonas.conf` | `conf.d/` (nivel http) | zonas de `limit_req` / `limit_conn` | 5 (Michael) |
+
+### Plantillas: el mismo `.conf` en Compose y en Kubernetes (P4, M1 y M2)
+
+Los cinco archivos son plantillas de la imagen oficial de Nginx: el Dockerfile los
+copia a `/etc/nginx/templates/` (`rutas` y `admin` en `polebet/`) y, al arrancar,
+`envsubst` los deja en `/etc/nginx/conf.d/`. `conf.d/*.conf` no entra en
+subcarpetas, así que `rutas` y `admin` solo se incluyen dentro de los servers.
+Solo se sustituyen las variables `GATEWAY_*` (`NGINX_ENVSUBST_FILTER`); las de
+Nginx (`$host`, `$binary_remote_addr`…) quedan igual.
+
+| Variable | Compose (por defecto en el Dockerfile) | Kubernetes (`k8s/apps/gateway/deployment.yaml`) |
+| --- | --- | --- |
+| `GATEWAY_RESOLVER` | `127.0.0.11` (DNS de Docker) | `kube-dns.kube-system.svc.cluster.local` |
+| `GATEWAY_SUFIJO_DNS` | vacío (`usuarios:8001`) | `.polebet.svc.cluster.local` (`usuarios.polebet.svc.cluster.local:8001`) |
+
+El resolver de Nginx no usa los dominios de búsqueda del pod: por eso en el
+cluster hace falta el nombre completo. En Kubernetes las plantillas llegan desde el
+ConfigMap `gateway-nginx`, generado desde estos mismos archivos
+(`k8s/apps/gateway/configmap-nginx.sh`); los `.conf` del repo siguen siendo la fuente.
+Para ver cómo quedó la configuración ya procesada: `nginx -T` dentro del contenedor.
 
 `certs/` (en `.gitignore`) lo llena `scripts/generar-certs.sh --forzar` (T3-06; en
 Windows, desde Git Bash): una CA local (`ca.crt`, `ca.key`) que firma el certificado
@@ -97,6 +117,9 @@ curl.exe -s --cacert services\gateway\certs\ca.crt https://localhost/api/admin/h
 curl.exe -sI --cacert services\gateway\certs\ca.crt https://localhost/
 docker compose exec gateway ls /etc/nginx/certs
 ```
+
+En Kubernetes, los manifiestos y los comandos equivalentes están en
+[`k8s/apps/gateway/README.md`](../../k8s/apps/gateway/README.md).
 
 ## Sesión (HU2-02)
 

@@ -1,0 +1,20 @@
+# Service interno del Gateway (contrato k8s/README.md, sección 3). Solo el 8080:
+# HTTP sin TLS para el SSR del Front (GATEWAY_URL=http://gateway-interno:8080).
+# Es ClusterIP: no sale del cluster. Va aparte del Service publicado porque si el
+# 8080 estuviera en el LoadBalancer quedaría abierto en el nodo y rompería el S1
+# y el S2. El server del 8080 no incluye admin.conf: /api/admin/ solo por HTTPS.
+# La NetworkPolicy del Gateway (k8s/red/) solo deja entrar al 8080 desde el Front.
+apiVersion: v1
+kind: Service
+metadata:
+  name: gateway-interno
+  namespace: polebet
+  labels:
+    app: gateway
+spec:
+  selector:
+    app: gateway
+  ports:
+    - name: interno
+      port: 8080
+      targetPort: interno

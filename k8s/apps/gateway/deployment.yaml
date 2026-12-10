@@ -1,0 +1,138 @@
+# API Gateway (T4-04g). Única entrada al sistema: termina TLS (S1), valida la
+# sesión con auth_request (S4), limita por IP (S5) y es el único alcanzable
+# desde fuera del cluster (S2).
+#
+# Una sola réplica, fijada al nodo servidor (decisión 6 del roadmap): con varias,
+# cada una llevaría su propio contador de rate limiting y el S5 cambiaría. Se
+# documenta junto al control plane como punto único de falla.
+#
+# Configuración de Nginx: los .conf de services/gateway/ son plantillas (M1/M2).
+# Llegan desde el ConfigMap gateway-nginx (configmap-nginx.sh) y el entrypoint de
+# la imagen oficial los procesa con envsubst al arrancar. Las dos variables
+# GATEWAY_* cambian el DNS de Docker y los nombres cortos del compose por los del
+# cluster. Para cambiar un límite o una ruta no hace falta otra imagen: se edita
+# el .conf, se vuelve a correr configmap-nginx.sh y se reinicia el Deployment.
+#
+# Secretos (T4-03, scripts/k8s-secretos.sh):
+#   Secret gateway-tls     polebet.crt, polebet.key (nunca ca.key)
+# ConfigMap:
+#   gateway-nginx          nginx.conf, rutas.conf, admin.conf,
+#                          limites-zonas.conf, endurecimiento.conf
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: gateway
+  namespace: polebet
+  labels:
+    app: gateway
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: gateway
+  template:
+    metadata:
+      labels:
+        app: gateway
+    spec:
+      automountServiceAccountToken: false
+      # Sin las variables <SERVICIO>_SERVICE_HOST que Kubernetes agrega a cada
+      # pod: el Gateway no las usa y así no entran al envsubst de las plantillas.
+      enableServiceLinks: false
+      nodeSelector:
+        polebet/nodo: servidor
+      tolerations:
+        - key: node.kubernetes.io/not-ready
+          operator: Exists
+          effect: NoExecute
+          tolerationSeconds: 30
+        - key: node.kubernetes.io/unreachable
+          operator: Exists
+          effect: NoExecute
+          tolerationSeconds: 30
+      containers:
+        - name: gateway
+          image: polebet2e/polebet-gateway:p4
+          imagePullPolicy: Always
+          ports:
+            - name: http
+              containerPort: 80
+            - name: https
+              containerPort: 443
+            - name: interno
+              containerPort: 8080
+          env:
+            # DNS del cluster y nombres completos (M1). El resolver de Nginx no
+            # usa los dominios de búsqueda del pod, por eso el sufijo.
+            - name: GATEWAY_RESOLVER
+              value: kube-dns.kube-system.svc.cluster.local
+            - name: GATEWAY_SUFIJO_DNS
+              value: .polebet.svc.cluster.local
+            # Solo se sustituyen las GATEWAY_*; también está en el Dockerfile,
+            # se repite para no depender de la versión de la imagen.
+            - name: NGINX_ENVSUBST_FILTER
+              value: ^GATEWAY_
+          volumeMounts:
+            - name: plantillas
+              mountPath: /etc/nginx/templates
+              readOnly: true
+            - name: certificados
+              mountPath: /etc/nginx/certs
+              readOnly: true
+          # /health lo responde el propio Nginx en el 8080 interno (rutas.conf):
+          # no depende de los servicios de atrás.
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: interno
+            periodSeconds: 5
+            failureThreshold: 2
+          livenessProbe:
+            httpGet:
+              path: /health
+              port: interno
+            initialDelaySeconds: 10
+            periodSeconds: 10
+            failureThreshold: 3
+          # El pod sale de los EndpointSlices antes de que Nginx se detenga.
+          lifecycle:
+            preStop:
+              exec:
+                command: ["sleep", "5"]
+          resources:
+            requests:
+              cpu: 50m
+              memory: 32Mi
+          # El proceso maestro de Nginx corre como root para leer la llave y
+          # abrir el 80 y el 443 dentro del pod; los workers corren como nginx.
+          securityContext:
+            allowPrivilegeEscalation: false
+      volumes:
+        # Cada .conf del ConfigMap queda como plantilla en la ruta que espera
+        # el entrypoint; rutas y admin van en polebet/ para que conf.d/*.conf
+        # no los incluya a nivel http (los incluye nginx.conf en cada server).
+        - name: plantillas
+          configMap:
+            name: gateway-nginx
+            items:
+              - key: nginx.conf
+                path: default.conf.template
+              - key: limites-zonas.conf
+                path: limites-zonas.conf.template
+              - key: endurecimiento.conf
+                path: endurecimiento.conf.template
+              - key: rutas.conf
+                path: polebet/rutas.conf.template
+              - key: admin.conf
+                path: polebet/admin.conf.template
+        # Solo el certificado y la llave del Gateway (S1/S2): la llave de la CA
+        # no entra a ningún pod. Lectura solo para el dueño.
+        - name: certificados
+          secret:
+            secretName: gateway-tls
+            defaultMode: 0400
+            items:
+              - key: polebet.crt
+                path: polebet.crt
+              - key: polebet.key
+                path: polebet.key
