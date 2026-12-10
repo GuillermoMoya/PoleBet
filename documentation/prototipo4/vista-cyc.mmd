@@ -1,0 +1,69 @@
+%% Vista C&C del Prototipo 4 (T4-16, Guillermo). Borrador.
+%% Confirmado: D1 (Load Balancer), C1 (Hot Spare), C2 (Service Discovery), correccion OpenF1 REST.
+%% Pendiente de merge (propuesta): C4 (breaker), D2 (Linkerd/mTLS), I1 (Adapter).
+graph TB
+    subgraph ext[Sistemas externos]
+        nav[Navegador del jugador]
+        cli[CLI del administrador - Rust]
+        openf1[OpenF1 - API publica]
+    end
+
+    subgraph cluster[Cluster k3s - namespace polebet]
+        gw["API Gateway / Reverse Proxy / Load Balancer<br/>Nginx - 1 replica en el servidor<br/>LoadBalancer 80/443, gateway-interno 8080"]
+
+        subgraph orq_g[Orquestacion]
+            orq["Orquestador x2 - Go<br/>least_conn"]
+            admin[Admin - FastAPI]
+        end
+
+        subgraph front_g[Presentacion]
+            front["Front SPA + SSR x2 - Node<br/>least_conn"]
+        end
+
+        subgraph logica[Logica]
+            usuarios[Usuarios - FastAPI]
+            pagos["Pagos API x3 - FastAPI<br/>Hot Spare C1"]
+            pagoscons[Pagos-consumer x1]
+            motor[Motor - Go]
+            ingestor["Ingestor - Go<br/>Adapter OpenF1 (I1)"]
+        end
+
+        broker[(RabbitMQ - Broker)]
+        pgu[(PG Usuarios)]
+        pgp[(PG Pagos - instancia unica)]
+        redis[(Redis)]
+        mongo[(MongoDB)]
+        linkerd["Plano de control Linkerd (D2)"]
+    end
+
+    nav -->|HTTPS/WSS| gw
+    cli -->|REST/HTTPS /api/admin| gw
+    front -.->|SSR gateway-interno:8080| gw
+
+    gw -->|REST least_conn| orq
+    gw -->|WebSocket| motor
+    gw -->|auth_request| usuarios
+    gw -->|/api/admin| admin
+    gw -->|least_conn| front
+
+    orq -->|REST + breaker C4| usuarios
+    orq -->|REST + breaker C4| pagos
+    orq -->|REST + breaker C4| motor
+    motor -->|REST + breaker C4| pagos
+    admin -->|REST| usuarios
+    admin -->|AMQP| broker
+    broker <-->|AMQP| pagoscons
+    broker <-->|AMQP| ingestor
+
+    usuarios --> pgu
+    pagos --> pgp
+    pagoscons --> pgp
+    motor -->|lee| mongo
+    motor --> redis
+    ingestor -->|escribe| mongo
+    ingestor -->|REST/HTTPS| openf1
+
+    linkerd -.->|sidecar mTLS D2| orq
+    linkerd -.->|sidecar mTLS D2| pagos
+    linkerd -.->|sidecar mTLS D2| motor
+    linkerd -.->|sidecar mTLS D2| usuarios
