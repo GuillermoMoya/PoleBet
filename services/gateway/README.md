@@ -119,7 +119,9 @@ docker compose exec gateway ls /etc/nginx/certs
 ```
 
 En Kubernetes, los manifiestos y los comandos equivalentes están en
-[`k8s/apps/gateway/README.md`](../../k8s/apps/gateway/README.md).
+[`k8s/apps/gateway/README.md`](../../k8s/apps/gateway/README.md). La prueba del Gateway en un k3s de un
+nodo (antes del PR) está en
+[`documentation/prototipo4/gateway-prueba-local.md`](../../documentation/prototipo4/gateway-prueba-local.md).
 
 ## Sesión (HU2-02)
 
