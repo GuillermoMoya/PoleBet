@@ -76,6 +76,17 @@ spec:
           # /health responde 503 si PG Pagos no contesta. La readiness lo saca
           # del Service; la liveness tiene margen (6 fallos) para no reiniciarlo
           # por una caída corta de la base.
+          # startupProbe: cubre el arranque. Pagos espera a PostgreSQL hasta 60 s
+          # (wait_for_db), y solo entonces uvicorn escucha. Hasta que esta sonda
+          # tiene exito, la liveness y la readiness no corren, asi que un arranque
+          # lento (la base aun creandose) no reinicia el pod. 30 x 3 s = 90 s de
+          # margen, mas que el wait_for_db.
+          startupProbe:
+            httpGet:
+              path: /health
+              port: http
+            periodSeconds: 3
+            failureThreshold: 30
           readinessProbe:
             httpGet:
               path: /health
@@ -86,7 +97,6 @@ spec:
             httpGet:
               path: /health
               port: http
-            initialDelaySeconds: 20
             periodSeconds: 10
             failureThreshold: 6
           # El pod sale de los EndpointSlices antes de que uvicorn se detenga:
