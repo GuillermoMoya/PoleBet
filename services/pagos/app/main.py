@@ -43,7 +43,17 @@ async def lifespan(app: FastAPI):
 
 
 def create_app() -> FastAPI:
-    app = FastAPI(title=settings.app_name, version=settings.app_version, lifespan=lifespan)
+    # Sin /docs, /redoc ni /openapi.json, como Admin (escenario 2 del P3): Pagos
+    # no tiene clientes que necesiten el mapa de su API, y en Kubernetes no hay
+    # redes de Docker que lo oculten, solo la NetworkPolicy.
+    app = FastAPI(
+        title=settings.app_name,
+        version=settings.app_version,
+        lifespan=lifespan,
+        docs_url=None,
+        redoc_url=None,
+        openapi_url=None,
+    )
 
     for router in ROUTERS:
         app.include_router(router)

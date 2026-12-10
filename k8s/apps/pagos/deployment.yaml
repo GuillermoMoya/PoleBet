@@ -1,0 +1,103 @@
+# Pagos, API HTTP (T4-05). Dueño de PG Pagos: billeteras, eventos, mercados,
+# apuestas, liquidación, botín y ledger. Solo rutas /internal/*: lo llaman el
+# Orquestador y el Motor, cada uno con su token (escenario 4 del P3).
+#
+# Una réplica: es el "antes" del C1. La rama p4/replicacion-pagos solo cambia
+# replicas a 3 y agrega el podAntiAffinity (roadmap, C1). La base se inicializa
+# con esta réplica y después se escala, para que tres réplicas no creen las
+# tablas a la vez contra una base vacía.
+#
+# Sin nodeSelector: Pagos es de lo replicado (contrato, sección 1), así que no se
+# fija al servidor. Su base sí (postgres-pagos.yaml).
+#
+# Secretos (T4-03, scripts/k8s-secretos.sh):
+#   Secret pagos-env   DATABASE_URL, TOKEN_DESDE_ORQUESTADOR, TOKEN_DESDE_MOTOR
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: pagos
+  namespace: polebet
+  labels:
+    app: pagos
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: pagos
+  template:
+    metadata:
+      labels:
+        app: pagos
+    spec:
+      automountServiceAccountToken: false
+      tolerations:
+        - key: node.kubernetes.io/not-ready
+          operator: Exists
+          effect: NoExecute
+          tolerationSeconds: 30
+        - key: node.kubernetes.io/unreachable
+          operator: Exists
+          effect: NoExecute
+          tolerationSeconds: 30
+      # Pagos no necesita root: corre con un usuario sin privilegios (el mismo
+      # uid que crea el Dockerfile). Se fija aquí también para que valga aunque
+      # el nodo tenga una imagen anterior en caché.
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        runAsGroup: 10001
+      containers:
+        - name: pagos
+          image: polebet2e/polebet-pagos:p4
+          imagePullPolicy: Always
+          ports:
+            - name: http
+              containerPort: 8000
+          env:
+            - name: COP_PER_TOKEN
+              value: "1000"
+            # Torneo: Pagos es la fuente de verdad (mismos valores del .env.example).
+            - name: EVENT_INITIAL_CHIPS
+              value: "1000"
+            - name: EVENT_COMMISSION_PCT
+              value: "10"
+            - name: EVENT_MIN_WAGER_PCT
+              value: "50"
+            # Espera a PostgreSQL hasta 60 s al arrancar (30 x 2 s): en el cluster
+            # la base y Pagos se aplican a la vez y la base tarda en quedar lista.
+            - name: DB_CONNECT_RETRIES
+              value: "30"
+          # DATABASE_URL apunta a postgres-pagos:5432. Los dos tokens deben venir,
+          # tener 32 caracteres o más y ser distintos: si no, Pagos no arranca
+          # (escenario 4). No recibe ningún otro token ni llave.
+          envFrom:
+            - secretRef:
+                name: pagos-env
+          # /health responde 503 si PG Pagos no contesta. La readiness lo saca
+          # del Service; la liveness tiene margen (6 fallos) para no reiniciarlo
+          # por una caída corta de la base.
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: http
+            periodSeconds: 5
+            failureThreshold: 2
+          livenessProbe:
+            httpGet:
+              path: /health
+              port: http
+            initialDelaySeconds: 20
+            periodSeconds: 10
+            failureThreshold: 6
+          # El pod sale de los EndpointSlices antes de que uvicorn se detenga:
+          # un borrado (evidencia del C1) no le cuesta errores al cliente.
+          lifecycle:
+            preStop:
+              exec:
+                command: ["sleep", "5"]
+          resources:
+            requests:
+              cpu: 100m
+              memory: 128Mi
+          securityContext:
+            allowPrivilegeEscalation: false

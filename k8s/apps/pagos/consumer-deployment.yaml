@@ -1,0 +1,67 @@
+# Consumidor AMQP de Pagos (HU2-21). Misma imagen que Pagos, otro proceso:
+# atiende las consultas del administrador que llegan por RabbitMQ (cola
+# admin.consultas, prefetch 1) y responde por reply_to.
+#
+# Una réplica fijada al servidor (contrato, sección 1). strategy Recreate: al
+# actualizar se detiene el viejo antes de crear el nuevo, como el Ingestor.
+# No lleva Service ni probes HTTP: no escucha ningún puerto. Si pierde el Broker,
+# el propio proceso reintenta la conexión.
+#
+# Label app: pagos-consumer, nunca app: pagos: si no, entraría al Service de
+# Pagos y a su NetworkPolicy, y kubectl get pods -l app=pagos (C1) lo contaría.
+#
+# Secretos (T4-03, scripts/k8s-secretos.sh):
+#   Secret pagos-consumer-env   DATABASE_URL, RABBITMQ_URL
+# Sin tokens de servicio (escenario 4): no recibe ni hace llamadas HTTP.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: pagos-consumer
+  namespace: polebet
+  labels:
+    app: pagos-consumer
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app: pagos-consumer
+  template:
+    metadata:
+      labels:
+        app: pagos-consumer
+    spec:
+      automountServiceAccountToken: false
+      nodeSelector:
+        polebet/nodo: servidor
+      tolerations:
+        - key: node.kubernetes.io/not-ready
+          operator: Exists
+          effect: NoExecute
+          tolerationSeconds: 30
+        - key: node.kubernetes.io/unreachable
+          operator: Exists
+          effect: NoExecute
+          tolerationSeconds: 30
+      # Con SIGTERM el consumidor cierra la conexión y termina en un segundo;
+      # no hace falta esperar los 30 s por defecto.
+      terminationGracePeriodSeconds: 10
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        runAsGroup: 10001
+      containers:
+        - name: pagos-consumer
+          image: polebet2e/polebet-pagos:p4
+          imagePullPolicy: Always
+          command: ["python", "-m", "app.consumer"]
+          envFrom:
+            - secretRef:
+                name: pagos-consumer-env
+          resources:
+            requests:
+              cpu: 50m
+              memory: 96Mi
+          securityContext:
+            allowPrivilegeEscalation: false

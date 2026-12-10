@@ -1,0 +1,17 @@
+# Service de Pagos: mismo nombre y puerto que en el compose (http://pagos:8000).
+# Lo llaman el Orquestador y el Motor. ClusterIP: no sale del cluster, y la
+# NetworkPolicy de k8s/red/ solo deja entrar a esos dos (escenario 3).
+apiVersion: v1
+kind: Service
+metadata:
+  name: pagos
+  namespace: polebet
+  labels:
+    app: pagos
+spec:
+  selector:
+    app: pagos
+  ports:
+    - name: http
+      port: 8000
+      targetPort: http

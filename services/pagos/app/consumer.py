@@ -94,30 +94,42 @@ def _consumir_una_vez(url: str) -> None:
             pass
 
 
+class _Apagar(BaseException):
+    """Señal de apagado (SIGTERM/SIGINT).
+
+    Hereda de BaseException, como KeyboardInterrupt, para que los
+    ``except Exception`` del bucle no la atrapen. start_consuming() bloquea y
+    no revisa ninguna bandera: si el manejador de la señal solo cambiara una
+    variable, el proceso seguiría consumiendo y Kubernetes (o Docker) tendría
+    que matarlo al terminar el plazo de gracia.
+    """
+
+
 def main() -> None:
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s %(message)s")
     url = _url_broker()
 
-    seguir = {"activo": True}
-
     def apagar(*_):
-        log.info("apagando el consumidor de Pagos...")
-        seguir["activo"] = False
+        raise _Apagar()
 
     signal.signal(signal.SIGTERM, apagar)
     signal.signal(signal.SIGINT, apagar)
 
-    while seguir["activo"]:
-        try:
-            _consumir_una_vez(url)
-        except AMQPConnectionError as e:
-            if not seguir["activo"]:
-                break
-            log.warning("Broker no disponible (%s); reintentando en %ss", e, REINTENTO_CONEXION_S)
-            time.sleep(REINTENTO_CONEXION_S)
-        except Exception:  # noqa: BLE001
-            log.exception("error inesperado en el consumidor; reintentando")
-            time.sleep(REINTENTO_CONEXION_S)
+    try:
+        while True:
+            try:
+                _consumir_una_vez(url)
+            except AMQPConnectionError as e:
+                log.warning("Broker no disponible (%s); reintentando en %ss", e, REINTENTO_CONEXION_S)
+                time.sleep(REINTENTO_CONEXION_S)
+            except Exception:  # noqa: BLE001
+                log.exception("error inesperado en el consumidor; reintentando")
+                time.sleep(REINTENTO_CONEXION_S)
+    except _Apagar:
+        # _consumir_una_vez ya cerró la conexión en su finally. Si la señal llegó
+        # a mitad de una consulta, manejar_mensaje ya hizo ack (finally); la
+        # consulta no tiene efectos y Admin avisa a la CLI por timeout.
+        log.info("apagando el consumidor de Pagos...")
 
 
 if __name__ == "__main__":

@@ -1,0 +1,87 @@
+# PostgreSQL Pagos (T4-05). Mismo patrón que postgres-usuarios en k8s/datos/
+# (Tomás): Service headless + StatefulSet de una réplica fijado al servidor,
+# con el almacenamiento local de k3s. Solo la usan pagos y pagos-consumer
+# (NetworkPolicy de k8s/red/).
+#
+# Una sola instancia, sin standby (decisión 1 del roadmap): es punto único de
+# falla y se documenta como limitación del C1.
+#
+# max_connections=200: cada proceso de Pagos abre hasta 30 conexiones
+# (pool_size 10 + max_overflow 20, app/db.py). Con las 3 réplicas del C1 y el
+# consumidor son hasta 120, más que las 100 que trae PostgreSQL por defecto.
+#
+# Secretos (T4-03, scripts/k8s-secretos.sh):
+#   Secret postgres-pagos   POSTGRES_USER, POSTGRES_PASSWORD, POSTGRES_DB
+apiVersion: v1
+kind: Service
+metadata:
+  name: postgres-pagos
+  namespace: polebet
+  labels:
+    app: postgres-pagos
+spec:
+  clusterIP: None
+  selector:
+    app: postgres-pagos
+  ports:
+    - name: postgres
+      port: 5432
+      targetPort: 5432
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: postgres-pagos
+  namespace: polebet
+  labels:
+    app: postgres-pagos
+spec:
+  serviceName: postgres-pagos
+  replicas: 1
+  selector:
+    matchLabels:
+      app: postgres-pagos
+  template:
+    metadata:
+      labels:
+        app: postgres-pagos
+    spec:
+      nodeSelector:
+        polebet/nodo: servidor
+      containers:
+        - name: postgres
+          image: postgres:17-alpine
+          args: ["-c", "max_connections=200"]
+          ports:
+            - containerPort: 5432
+              name: postgres
+          envFrom:
+            - secretRef:
+                name: postgres-pagos
+          volumeMounts:
+            - name: data
+              mountPath: /var/lib/postgresql/data
+          # pg_isready sin -U/-d, como en postgres-usuarios: Kubernetes no
+          # expande $(VAR) cuando la variable llega por envFrom.
+          readinessProbe:
+            exec:
+              command: ["pg_isready"]
+            initialDelaySeconds: 5
+            periodSeconds: 5
+            timeoutSeconds: 5
+            failureThreshold: 10
+          livenessProbe:
+            exec:
+              command: ["pg_isready"]
+            initialDelaySeconds: 30
+            periodSeconds: 10
+            timeoutSeconds: 5
+            failureThreshold: 6
+  volumeClaimTemplates:
+    - metadata:
+        name: data
+      spec:
+        accessModes: ["ReadWriteOnce"]
+        resources:
+          requests:
+            storage: 1Gi
