@@ -56,12 +56,26 @@ def wait_for_db(retries: int | None = None, delay: float | None = None) -> None:
     raise RuntimeError("No fue posible conectarse a PostgreSQL")
 
 
+# Clave arbitraria pero fija del advisory lock de init_db. Cualquier numero sirve
+# mientras sea el mismo en todas las replicas; este sale de "polebet-init".
+_INIT_LOCK_KEY = 0x504F4C45  # 'POLE'
+
+
 def init_db() -> None:
-    """Crea las tablas que falten.
+    """Crea las tablas que falten, serializando las replicas con un advisory lock.
 
     create_all no modifica tablas existentes: si cambia un modelo hay que
     recrear el volumen (docker compose down -v) o, mas adelante, migrar.
+
+    C1 (Hot Spare): con 3 replicas de Pagos arrancando a la vez contra una base
+    vacia, dos create_all simultaneos pueden chocar ("duplicate key" o "relation
+    already exists"). pg_advisory_xact_lock hace que solo una replica cree las
+    tablas a la vez; las demas esperan y encuentran las tablas ya creadas. El
+    lock es a nivel de transaccion: se libera solo al hacer commit. Sin efecto
+    en Compose ni en el k3s de un nodo (una sola replica no compite).
     """
     from app import models  # noqa: F401  (registra los modelos en Base.metadata)
 
-    Base.metadata.create_all(bind=engine)
+    with engine.begin() as conn:
+        conn.execute(text("SELECT pg_advisory_xact_lock(:clave)"), {"clave": _INIT_LOCK_KEY})
+        Base.metadata.create_all(bind=conn)
