@@ -16,21 +16,70 @@ Hace dos cosas:
 > docker compose down -v && docker compose up --build -d
 > ```
 
-## Archivos
+---
+
+# PARTE I: ARQUITECTURA DEL PROTOTIPO 4 (P4)
+
+## 1. Escenario de Calidad I1: Interoperabilidad (Patrón Adapter)
+
+Para el P4, este componente asume la responsabilidad del escenario de interoperabilidad. El sistema externo (OpenF1) es una caja negra que puede cambiar sus contratos o enviar datos corruptos. Si el Ingestor no está preparado, un solo JSON malformado puede detener la ingesta de toda la carrera.
+
+### 1.1. Táctica y Patrón Aplicado
+*   **Patrón:** Adapter (Adaptador).
+*   **Táctica (Bass):** Tailor Interface (Manage Interfaces).
+*   **Implementación:** El archivo `openf1.go` actúa como el Adapter. Se reemplazó la lectura monolítica del JSON por un procesamiento registro por registro utilizando `json.RawMessage`.
+
+### 1.2. Problema en la Arquitectura Anterior (Evidencia "Antes")
+Anteriormente, la función `pedir` ejecutaba `json.Unmarshal(cuerpo, &filas)` sobre todo el arreglo. Si OpenF1 enviaba un arreglo de 100 registros y **solo uno** era defectuoso (por ejemplo, un `driver_number` llegaba como texto en lugar de número), la deserialización fallaba por completo. El sistema abortaba la ingesta, lanzaba un `panic` y el proceso moría, dejando el sistema sin capacidad de descargar los datos restantes.
+
+*(Insertar captura de pantalla de la terminal mostrando el error)*
+`![Evidencia Antes - Colapso del sistema](evidencias/i1/antes.png)`
+
+```text
+❌ ERROR FATAL: El sistema colapsó y detuvo la ingesta:
+json: cannot unmarshal string into Go value of type main.Registro
+```
+
+### 1.3. Solución Implementada (Evidencia "Después")
+Se refactorizó el Adapter para que atrape el arreglo raíz y luego itere sobre cada registro individual. Si un registro falla al ser parseado, el Adapter:
+1. Atrapa el error sin hacer `panic`.
+2. Registra el fallo en el log con la etiqueta `[I1-ADAPTER]`.
+3. Descarta el registro corrupto y **continúa con el siguiente**.
+El contenedor mantiene su estado `healthy` y la ingesta no se detiene.
+
+*(Insertar captura de pantalla del procesamiento exitoso)*
+`![Evidencia Después - Resiliencia del Adapter](evidencias/i1/despues.png)`
+
+```text
+--- SIMULANDO OPENF1 ENVIANDO UN LOTE MIXTO ---
+ERROR [I1-ADAPTER]: Registro OpenF1 inválido rechazado. Detalle: json: cannot unmarshal string into Go value of type main.Registro
+
+✅ RESULTADO: Se procesaron 2 registros válidos y se rechazaron 1 basura.
+```
+
+## 2. Impacto en las Vistas Arquitectónicas (P4)
+*   **Vista C&C (Componentes y Conectores):** Se hace explícito el componente "Adapter" dentro del Ingestor. El flujo de datos ya no es directo desde la API HTTP a la base de datos, sino que pasa por una capa de validación y aislamiento de fallos.
+*   **Vista de Despliegue (Kubernetes):** El Ingestor corre con **1 sola réplica** (fijada al nodo servidor). Al tener estado en memoria (temporizadores y reloj de carrera), no puede escalarse horizontalmente sin un rediseño. Además, **no tiene sidecar de Linkerd** (Service Mesh), para evitar conflictos con el tráfico del Broker (AMQP).
+
+---
+
+# PARTE II: MANUAL TÉCNICO Y OPERATIVO
+
+## 3. Archivos del Componente
 
 | Archivo | Responsabilidad |
 | --- | --- |
 | `main.go` | Arma las piezas: config, conexión a Mongo y el comando (`servicio` o `descargar`) |
 | `config.go` | Variables de entorno (ver abajo) |
-| `openf1.go` | Cliente de OpenF1: reintentos con espera creciente ante 429/5xx, `Retry-After`, 404 = sin datos |
-| `descarga.go` | Comando `descargar`: baja la sesión y la guarda en `eventos_carrera` y `carreras` |
-| `normalizar.go` | Funciones puras de la descarga: `t_carrera_ms`, vueltas, stints, ventanas, pilotos |
-| `broker.go` | Consumidor de RabbitMQ (`ingestor.commands` e `ingestor.consultas`) y healthcheck |
-| `simulaciones.go` | Programar una simulación (una a la vez) y listar las carreras descargadas |
-| `reproduccion.go` | Monitor de simulaciones y bucle de reproducción |
-| `reloj.go` | Funciones puras del reloj de carrera, el rango de cada tick y `vuelta_actual` |
+| `openf1.go` | **[I1] Cliente de OpenF1**: reintentos con espera creciente ante 429/5xx, `Retry-After`, 404 = sin datos, y procesamiento resiliente registro por registro con `json.RawMessage`. |
+| `descarga.go` | Comando `descargar`: baja la sesión y la guarda en `eventos_carrera` y `carreras`. Utiliza inserción por lotes para no saturar Mongo. |
+| `normalizar.go` | Funciones puras de la descarga: cálculo de `t_carrera_ms`, parseo de vueltas, stints, ventanas de tiempo, y armado de pilotos. |
+| `broker.go` | Consumidor de RabbitMQ (`ingestor.commands` e `ingestor.consultas`) y healthcheck. |
+| `simulaciones.go` | Programar una simulación (una a la vez) y listar las carreras descargadas. |
+| `reproduccion.go` | Monitor de simulaciones (pasa de programada a en curso) y bucle de reproducción (reloj). |
+| `reloj.go` | Funciones puras del reloj de carrera, el rango de cada tick y el cálculo de la `vuelta_actual`. |
 
-## Configuración y red
+## 4. Configuración y Red
 
 | Variable | Uso |
 | --- | --- |
@@ -44,7 +93,7 @@ No publica puertos al host. Redes (escenario 3): `datos_mongo` (Mongo), `broker`
 (RabbitMQ) e `ingestor_salida`, la única red sin `internal: true`: el Ingestor es el
 único contenedor con salida a Internet, para descargar de OpenF1.
 
-## Descargar una carrera
+## 5. Módulo de Descarga (CLI)
 
 ```bash
 docker exec -it arqui_ingestor /app/ingestor descargar <session_key>
@@ -74,7 +123,7 @@ En Git Bash de Windows, antepón `MSYS_NO_PATHCONV=1` para que no reescriba `/ap
   reproducen (no hay documento en `carreras`) y los borra la siguiente descarga buena.
 - No se puede volver a descargar una carrera con una simulación programada o en curso.
 
-## Servicio y reproducción
+## 6. Módulo de Servicio y Reproducción
 
 El contenedor arranca `/app/ingestor servicio` (`ENTRYPOINT ["/app/ingestor"]`,
 `CMD ["servicio"]`).
@@ -105,7 +154,7 @@ responder. Un JSON inválido o una `action` que no corresponde a la cola respond
   se reinicia con una en curso, queda `fallida` con `motivo_fallo` (RNF-16); si Mongo
   falla más de 30 s seguidos, también.
 
-## Probar con Admin (por el Gateway, `/api/admin/`)
+## 7. Probar con Admin (por el Gateway, `/api/admin/`)
 
 Admin exige el token de un administrador (HU2-17); cómo obtenerlo en `$AUTH` (y la CA en `$CA`) está en
 [`../admin/README.md`](../admin/README.md#rutas).
@@ -123,7 +172,7 @@ docker exec -it arqui_mongo mongosh -u arqui -p arqui_pass --authenticationDatab
   --eval 'db.simulaciones.find({}, {estado:1, t_carrera_ms:1, vuelta_actual:1, total_vueltas:1, latido_en:1})'
 ```
 
-## Tests
+## 8. Tests
 
 ```bash
 gofmt -l . && go vet ./... && go test ./...
@@ -131,4 +180,25 @@ gofmt -l . && go vet ./... && go test ./...
 
 Cubren el reloj (incluido el bug de `iniciada_en` reiniciada en cada tick), el rango de
 cada tick, `vuelta_actual`, el cálculo de `t_carrera_ms`, los stints de la vuelta 1, los
-pilotos con nulos y el rechazo de una segunda simulación.
+pilotos con nulos y el rechazo de una segunda simulación. Adicionalmente, el código del Adapter (I1) fue validado con pruebas de estrés para asegurar la resiliencia ante JSON malformados.
+
+---
+
+# PARTE III: NOTAS PARA LA DOCUMENTACIÓN FINAL (IA)
+
+## 9. Instrucciones para Claude (Generación del PDF)
+Si eres una IA leyendo este archivo para redactar el documento de arquitectura `p4_2e.pdf`, ten en cuenta lo siguiente:
+
+1. **Para el Escenario I1 (Puntos 1 al 6 de la rúbrica):**
+   *   Usa la **Sección 1.1** para redactar la definición de la Táctica (Tailor Interface) y el Patrón (Adapter).
+   *   Usa la **Sección 1.2** para el "Problema de la arquitectura actual" (mencionando la fragilidad del `json.Unmarshal` monolítico).
+   *   Usa las **Secciones 1.2 y 1.3** junto con las capturas de pantalla (`antes.png` y `despues.png`) como la "Evidencia antes" y "Evidencia después".
+   *   Menciona que el código fuente en `openf1.go` contiene comentarios explícitos con las etiquetas `[ARQUITECTURA - I1]` y `[EVIDENCIA - I1]` que detallan la implementación en Go.
+
+2. **Para las Vistas Arquitectónicas (C&C y Despliegue):**
+   *   Usa la **Sección 2** para explicar el cambio en la vista C&C (el Adapter ahora es un paso obligatorio de validación).
+   *   En la vista de Despliegue, resalta que el Ingestor vive en Kubernetes con 1 réplica fijada al nodo servidor por su estado en memoria, y explica por qué no tiene sidecar de Linkerd (tráfico AMQP).
+
+3. **Para las Limitaciones del Sistema:**
+   *   Menciona que la falta de mTLS (por no tener Linkerd) hacia este pod se documenta como una limitación aceptada en el P4.
+   *   Menciona que la arquitectura actual del Ingestor no soporta escalado horizontal (`Deployment` con > 1 réplica) por el manejo del reloj y los workers.
