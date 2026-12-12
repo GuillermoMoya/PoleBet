@@ -2,10 +2,15 @@
 # apuestas, liquidación, botín y ledger. Solo rutas /internal/*: lo llaman el
 # Orquestador y el Motor, cada uno con su token (escenario 4 del P3).
 #
-# Una réplica: es el "antes" del C1. La rama p4/replicacion-pagos solo cambia
-# replicas a 3 y agrega el podAntiAffinity (roadmap, C1). La base se inicializa
-# con esta réplica y después se escala, para que tres réplicas no creen las
-# tablas a la vez contra una base vacía.
+# C1 (Replication: Hot Spare). 3 réplicas activas, todas atendiendo: no hay
+# primaria, así que cuando una cae las otras ya estaban sirviendo y no hay
+# arranque en frío. podAntiAffinity preferido reparte las réplicas entre nodos
+# distintos, de modo que la caída de un nodo (C3) no se lleve todas a la vez.
+#
+# Este es el "después" del C1. El "antes" es p4/k8s-pagos (1 réplica). La base se
+# inicializa con 1 réplica y luego se escala a 3 (es justo el paso del antes al
+# después); además init_db serializa a las réplicas con un advisory lock
+# (services/pagos/app/db.py) para que no choquen al crear las tablas.
 #
 # Sin nodeSelector: Pagos es de lo replicado (contrato, sección 1), así que no se
 # fija al servidor. Su base sí (postgres-pagos.yaml).
@@ -20,7 +25,7 @@ metadata:
   labels:
     app: pagos
 spec:
-  replicas: 1
+  replicas: 3
   selector:
     matchLabels:
       app: pagos
@@ -30,6 +35,18 @@ spec:
         app: pagos
     spec:
       automountServiceAccountToken: false
+      # Reparte las réplicas entre nodos distintos (Laboratorio 8, sección 6.1).
+      # "preferred" no bloquea el arranque si solo hay un nodo (plan B / k3s de
+      # un nodo): ahí las tres corren juntas.
+      affinity:
+        podAntiAffinity:
+          preferredDuringSchedulingIgnoredDuringExecution:
+            - weight: 100
+              podAffinityTerm:
+                topologyKey: kubernetes.io/hostname
+                labelSelector:
+                  matchLabels:
+                    app: pagos
       tolerations:
         - key: node.kubernetes.io/not-ready
           operator: Exists
