@@ -115,11 +115,46 @@ func (c *clienteOpenF1) pedir(ctx context.Context, destino string) ([]Registro, 
 
 	switch {
 	case resp.StatusCode == http.StatusOK:
-		var filas []Registro
-		if err := json.Unmarshal(cuerpo, &filas); err != nil {
-			return nil, &errorHTTP{estado: resp.StatusCode, url: destino, cuerpo: "JSON inválido: " + err.Error()}
+		// =========================================================================
+		// [ARQUITECTURA - I1]
+		// PATRÓN: Adapter (OpenF1 a Modelo Interno)
+		// TÁCTICA: Tailor Interface (Manage Interfaces)
+		//
+		// PROBLEMA (ANTES): json.Unmarshal(cuerpo, &filas) fallaba por completo
+		// si un solo registro del array venía corrupto, rompiendo la ingesta.
+		//
+		// SOLUCIÓN (DESPUÉS): Procesamiento registro por registro con json.RawMessage.
+		// El Adapter atrapa el error individual, lo rechaza con un log (sin panic)
+		// y continúa con los demás.
+		// =========================================================================
+
+		var crudos []json.RawMessage
+		if err := json.Unmarshal(cuerpo, &crudos); err != nil {
+			log.Printf("ERROR [I1-ADAPTER]: Respuesta de OpenF1 no es un array JSON válido: %v", err)
+			return nil, &errorHTTP{estado: resp.StatusCode, url: destino, cuerpo: "JSON raíz inválido: " + err.Error()}
 		}
+
+		var filas []Registro
+		var rechazados int
+
+		for _, crudo := range crudos {
+			var reg Registro
+			// [EVIDENCIA - I1]: Atrapa el error del registro individual.
+			// Si el registro está malformado, se atrapa el error.
+			if err := json.Unmarshal(crudo, &reg); err != nil {
+				log.Printf("ERROR [I1-ADAPTER]: Registro OpenF1 inválido rechazado. Detalle: %v. Registro: %s", err, string(crudo))
+				rechazados++
+				continue // Salta este registro y sigue con el siguiente, NO rompe la ingesta
+			}
+			filas = append(filas, reg)
+		}
+
+		if rechazados > 0 {
+			log.Printf("⚠️ [I1-ADAPTER]: Se procesaron %d registros válidos y se rechazaron %d inválidos.", len(filas), rechazados)
+		}
+
 		return filas, nil
+
 	case resp.StatusCode == http.StatusNotFound:
 		return []Registro{}, nil
 	case resp.StatusCode == http.StatusTooManyRequests || resp.StatusCode >= 500:
