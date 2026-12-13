@@ -15,6 +15,14 @@
 // red, timeout o 502/503/504. Un 4xx nunca se reintenta: repetir la misma
 // peticion daria la misma respuesta. Un POST sin clave tampoco: si el primer
 // intento si llego al servicio, repetirlo podria crear algo dos veces.
+//
+// Circuit breaker (escenario C4 del P4): cada Cliente, es decir cada destino,
+// tiene su propio circuito (paquete circuito) como transporte HTTP. Cada
+// intento cuenta: con 5 fallos seguidos el circuito se abre y durante 30 s
+// las llamadas a ese destino responden ErrNoDisponible al instante, sin
+// esperar el timeout y SIN reintentar. Asi, con Pagos caido, el jugador
+// recibe el 503 en milisegundos en vez de ~9,6 s, y Usuarios y Motor siguen
+// atendiendo con sus propios circuitos.
 package interno
 
 import (
@@ -25,8 +33,10 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"net/url"
 	"time"
 
+	"github.com/arquisoft/orquestador/internal/circuito"
 	"github.com/arquisoft/orquestador/internal/traza"
 )
 
@@ -65,14 +75,25 @@ type Cliente struct {
 	Esperas []time.Duration
 }
 
-// Nuevo arma un cliente con el timeout y las esperas del contrato.
+// Nuevo arma un cliente con el timeout y las esperas del contrato, y con un
+// circuit breaker propio para este destino (C4).
 func Nuevo(baseURL, token string) *Cliente {
+	transporte := circuito.Nuevo(nombreDestino(baseURL), nil, circuito.Ajustes{})
 	return &Cliente{
 		BaseURL: baseURL,
 		Token:   token,
-		HTTP:    &http.Client{Timeout: TimeoutPorIntento},
+		HTTP:    &http.Client{Timeout: TimeoutPorIntento, Transport: transporte},
 		Esperas: []time.Duration{200 * time.Millisecond, 400 * time.Millisecond},
 	}
+}
+
+// nombreDestino saca el host de la URL base ("pagos:8000") para nombrar el
+// circuito en los logs; si la URL no se puede leer, usa la URL entera.
+func nombreDestino(baseURL string) string {
+	if u, err := url.Parse(baseURL); err == nil && u.Host != "" {
+		return u.Host
+	}
+	return baseURL
 }
 
 // Hacer envia la peticion con los reintentos que correspondan. Devuelve un
@@ -110,6 +131,9 @@ func (c *Cliente) Hacer(ctx context.Context, p Peticion) (Respuesta, error) {
 		switch {
 		case err != nil && ctx.Err() != nil:
 			return Respuesta{}, ctx.Err() // el jugador se fue: no se sigue intentando
+		case errors.Is(err, circuito.ErrAbierto):
+			// C4: el destino se da por caido; reintentar solo haria esperar.
+			return Respuesta{}, fmt.Errorf("%w: %s %s: %v", ErrNoDisponible, p.Metodo, p.Ruta, err)
 		case err != nil:
 			ultimo = err
 		case reintentable(resp.Estado):

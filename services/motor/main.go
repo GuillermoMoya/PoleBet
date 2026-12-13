@@ -36,6 +36,7 @@ import (
 	"github.com/arquisoft/motor/internal/auth"
 	"github.com/arquisoft/motor/internal/carrera"
 	"github.com/arquisoft/motor/internal/cierre"
+	"github.com/arquisoft/motor/internal/circuito"
 	"github.com/arquisoft/motor/internal/config"
 	"github.com/arquisoft/motor/internal/dinamicas"
 	"github.com/arquisoft/motor/internal/estaticas"
@@ -72,11 +73,18 @@ func main() {
 	hub := ws.NuevoHub()
 	go hub.Run(ctx)
 
+	// C4 (P4): UN circuit breaker para todas las llamadas del Motor a Pagos.
+	// Cada cliente de Pagos lo usa como transporte HTTP. Con Pagos caido, tras
+	// 5 fallos seguidos las llamadas fallan al instante durante 30 s en vez de
+	// esperar su timeout (2 a 10 s) en cada vuelta de cada worker; los workers
+	// lo ven como un error de red y reintentan en la siguiente vuelta.
+	haciaPagos := circuito.Nuevo("pagos", nil, circuito.Ajustes{})
+
 	// HU2-11: almacen de fichas y ranking del torneo en Redis. Es opcional:
 	// sin REDIS_URL el motor arranca igual y las apuestas de torneo no se
 	// liquidan (quedan reintentables). Asi una demo sin torneo no necesita
 	// Redis y el resto de HU no se ve afectado.
-	torneo, hayTorneo, cerrarRedis := construirTorneo(ctx, cfg, hub)
+	torneo, hayTorneo, cerrarRedis := construirTorneo(ctx, cfg, hub, haciaPagos)
 	if cerrarRedis != nil {
 		defer cerrarRedis()
 	}
@@ -103,7 +111,9 @@ func main() {
 	fuenteCarrera := carrera.NuevaMongoFuente(db.DB)
 	// HU2-09: POST /internal/apuestas, la llama el Orquestador. Con Redis, las
 	// dinamicas de un inscrito van en fichas del torneo (almacen de HU2-11).
-	svcApostar := apostar.NuevoServicio(apostar.NuevoPagosHTTP(cfg.PagosBaseURL, cfg.TokenHaciaPagos), cfg.MaxApuestaIndividual)
+	pagosApostar := apostar.NuevoPagosHTTP(cfg.PagosBaseURL, cfg.TokenHaciaPagos)
+	pagosApostar.Cliente.Transport = haciaPagos
+	svcApostar := apostar.NuevoServicio(pagosApostar, cfg.MaxApuestaIndividual)
 	if hayTorneo {
 		svcApostar.Fichas = fichasApuesta{almacen: torneo.almacen}
 	}
@@ -112,8 +122,10 @@ func main() {
 	// HU2-10: liquida los mercados del P2 (Pagos) que ya tienen opcion
 	// ganadora: las individuales en tokens y, con Redis, las de torneo en
 	// fichas (almacen de HU2-11). Sin Redis las de torneo esperan.
+	pagosLiquidar := liquidar.NuevoPagosHTTP(cfg.PagosBaseURL, cfg.TokenHaciaPagos)
+	pagosLiquidar.Cliente.Transport = haciaPagos
 	workerP2 := liquidar.NuevoWorker(
-		liquidar.NuevoPagosHTTP(cfg.PagosBaseURL, cfg.TokenHaciaPagos),
+		pagosLiquidar,
 		avisoWS{hub: hub},
 		5*time.Second,
 	)
@@ -128,9 +140,13 @@ func main() {
 		go torneo.difusor.Run(ctx, fichas.ReenvioRanking)
 		// HU2-12: con la carrera finalizada y nada pendiente en Pagos, reparte
 		// el botin y limpia Redis. Sin Redis no hay torneo que cerrar.
+		pagosCierreFichas := fichas.NuevoPagosCierreHTTP(cfg.PagosBaseURL, cfg.TokenHaciaPagos)
+		pagosCierreFichas.Cliente.Transport = haciaPagos
+		pagosCierre := cierre.NuevoPagosHTTP(cfg.PagosBaseURL, cfg.TokenHaciaPagos)
+		pagosCierre.Cliente.Transport = haciaPagos
 		go cierre.NuevoWorker(
-			cierreTorneo{adaptadorTorneo: torneo, pagos: fichas.NuevoPagosCierreHTTP(cfg.PagosBaseURL, cfg.TokenHaciaPagos)},
-			cierre.NuevoPagosHTTP(cfg.PagosBaseURL, cfg.TokenHaciaPagos),
+			cierreTorneo{adaptadorTorneo: torneo, pagos: pagosCierreFichas},
+			pagosCierre,
 			simulacionCarrera{fuente: fuenteCarrera},
 			5*time.Second,
 		).Run(ctx)
@@ -140,9 +156,11 @@ func main() {
 	// HU2-08: el Gestor de mercados dinamicos lee la carrera que reproduce el
 	// Ingestor (solo lectura, RNF-18) y guarda los mercados en Pagos. Todo se
 	// decide con el tiempo de carrera (RNF-19); event_id = _id de la simulacion.
+	pagosDinamicas := dinamicas.NuevoPagosHTTP(cfg.PagosBaseURL, cfg.TokenHaciaPagos)
+	pagosDinamicas.Cliente.Transport = haciaPagos
 	workerDinamicas := dinamicas.NuevoWorker(
 		dinamicas.NuevoLectorMongo(db.DB),
-		dinamicas.NuevoPagosHTTP(cfg.PagosBaseURL, cfg.TokenHaciaPagos),
+		pagosDinamicas,
 		difusionWS{hub: hub},
 		cfg.VentanaApuestas,
 		cfg.VentanaObservacion,
@@ -161,9 +179,11 @@ func main() {
 	if hayTorneo {
 		torneoEstaticas = torneo.almacen
 	}
+	pagosEstaticas := estaticas.NuevoPagosHTTP(cfg.PagosBaseURL, cfg.TokenHaciaPagos)
+	pagosEstaticas.Cliente.Transport = haciaPagos
 	go estaticas.NuevoWorker(
 		estaticas.NuevoLectorMongo(db.DB),
-		estaticas.NuevoPagosHTTP(cfg.PagosBaseURL, cfg.TokenHaciaPagos),
+		pagosEstaticas,
 		torneoEstaticas,
 	).Run(ctx)
 
@@ -212,7 +232,8 @@ func main() {
 // el adaptador que el worker de liquidacion (HU2-10) usa para pagar en
 // fichas. Sin REDIS_URL (o con Redis caido) devuelve ok=false: el motor
 // funciona sin torneo. El tercer valor cierra la conexion al apagar.
-func construirTorneo(ctx context.Context, cfg config.Config, hub *ws.Hub) (adaptadorTorneo, bool, func()) {
+// haciaPagos es el circuito compartido hacia Pagos (C4) para leer el botin.
+func construirTorneo(ctx context.Context, cfg config.Config, hub *ws.Hub, haciaPagos http.RoundTripper) (adaptadorTorneo, bool, func()) {
 	if cfg.RedisURL == "" {
 		log.Println("HU2-11: sin REDIS_URL, el torneo en fichas queda deshabilitado")
 		return adaptadorTorneo{}, false, nil
@@ -240,7 +261,9 @@ func construirTorneo(ctx context.Context, cfg config.Config, hub *ws.Hub) (adapt
 		MinWagerPct:     cfg.MinApostadoPct,
 	})
 	// El botin de cada evento (events.pot) lo da Pagos; el difusor lo guarda.
-	difusor.Pagos = fichas.NuevoPagosBotinHTTP(cfg.PagosBaseURL, cfg.TokenHaciaPagos)
+	pagosBotin := fichas.NuevoPagosBotinHTTP(cfg.PagosBaseURL, cfg.TokenHaciaPagos)
+	pagosBotin.Cliente.Transport = haciaPagos
+	difusor.Pagos = pagosBotin
 	return adaptadorTorneo{almacen: almacen, difusor: difusor}, true, func() { _ = rdb.Close() }
 }
 

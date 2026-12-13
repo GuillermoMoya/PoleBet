@@ -11,6 +11,8 @@ import (
 	"sync"
 	"testing"
 	"time"
+
+	"github.com/arquisoft/motor/internal/circuito"
 )
 
 const (
@@ -217,6 +219,15 @@ func TestErroresDeLaApuesta(t *testing.T) {
 		rec, out := apostar(t, f, c.cuerpo, "k", token)
 		if rec.Code != c.estado || out["codigo"] != c.codigo {
 			t.Errorf("%s: %d %v, se esperaba %d %s", c.nombre, rec.Code, out["codigo"], c.estado, c.codigo)
+		}
+		// C4: solo el 503 por Pagos caido lleva el header de dependencia, para
+		// que el circuito del Orquestador hacia el Motor no lo cuente.
+		dependencia := ""
+		if c.codigo == "servicio_no_disponible" {
+			dependencia = "pagos"
+		}
+		if got := rec.Header().Get(circuito.HeaderDependencia); got != dependencia {
+			t.Errorf("%s: %s = %q, se esperaba %q", c.nombre, circuito.HeaderDependencia, got, dependencia)
 		}
 	}
 }

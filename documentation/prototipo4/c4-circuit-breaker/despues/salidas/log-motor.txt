@@ -1,0 +1,17 @@
+2026/12/10 12:56:10 cliente WS conectado user_id="07e8da96-2e58-46c8-a799-0a888f8aa144" (total=1)
+2026/12/10 12:56:37 HU2-10: listar mercados por liquidar: pagos no esta disponible: Get "http://pagos:8000/internal/markets?status=cerrado&resuelto=true&limit=50": net/http: request canceled (Client.Timeout exceeded while awaiting headers)
+2026/12/10 12:56:42 HU2-10: listar mercados por liquidar: pagos no esta disponible: Get "http://pagos:8000/internal/markets?status=cerrado&resuelto=true&limit=50": context deadline exceeded (Client.Timeout exceeded while awaiting headers)
+2026/12/10 12:56:47 HU2-10: listar mercados por liquidar: pagos no esta disponible: Get "http://pagos:8000/internal/markets?status=cerrado&resuelto=true&limit=50": net/http: request canceled (Client.Timeout exceeded while awaiting headers)
+2026/12/10 12:56:52 HU2-10: listar mercados por liquidar: pagos no esta disponible: Get "http://pagos:8000/internal/markets?status=cerrado&resuelto=true&limit=50": net/http: request canceled (Client.Timeout exceeded while awaiting headers)
+2026/12/10 12:56:57 circuito hacia pagos: cerrado -> abierto
+2026/12/10 12:56:57 HU2-10: listar mercados por liquidar: pagos no esta disponible: Get "http://pagos:8000/internal/markets?status=cerrado&resuelto=true&limit=50": net/http: request canceled (Client.Timeout exceeded while awaiting headers)
+2026/12/10 12:56:57 HU2-10: listar mercados por liquidar: pagos no esta disponible: Get "http://pagos:8000/internal/markets?status=cerrado&resuelto=true&limit=50": circuito abierto hacia pagos
+2026/12/10 12:57:02 HU2-10: listar mercados por liquidar: pagos no esta disponible: Get "http://pagos:8000/internal/markets?status=cerrado&resuelto=true&limit=50": circuito abierto hacia pagos
+2026/12/10 12:57:07 HU2-10: listar mercados por liquidar: pagos no esta disponible: Get "http://pagos:8000/internal/markets?status=cerrado&resuelto=true&limit=50": circuito abierto hacia pagos
+2026/12/10 12:57:12 HU2-10: listar mercados por liquidar: pagos no esta disponible: Get "http://pagos:8000/internal/markets?status=cerrado&resuelto=true&limit=50": circuito abierto hacia pagos
+2026/12/10 12:57:17 HU2-10: listar mercados por liquidar: pagos no esta disponible: Get "http://pagos:8000/internal/markets?status=cerrado&resuelto=true&limit=50": circuito abierto hacia pagos
+2026/12/10 12:57:22 HU2-10: listar mercados por liquidar: pagos no esta disponible: Get "http://pagos:8000/internal/markets?status=cerrado&resuelto=true&limit=50": circuito abierto hacia pagos
+2026/12/10 12:57:27 HU2-10: listar mercados por liquidar: pagos no esta disponible: Get "http://pagos:8000/internal/markets?status=cerrado&resuelto=true&limit=50": circuito abierto hacia pagos
+2026/12/10 12:57:32 circuito hacia pagos: abierto -> semiabierto
+2026/12/10 12:57:32 circuito hacia pagos: semiabierto -> cerrado
+2026/12/10 12:58:08 cliente WS desconectado user_id="07e8da96-2e58-46c8-a799-0a888f8aa144" (total=0)

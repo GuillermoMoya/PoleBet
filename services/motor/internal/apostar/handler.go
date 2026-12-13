@@ -7,6 +7,7 @@ import (
 	"log"
 	"net/http"
 
+	"github.com/arquisoft/motor/internal/circuito"
 	"github.com/arquisoft/motor/internal/httpx"
 )
 
@@ -38,6 +39,11 @@ func Register(mux *http.ServeMux, svc *Servicio, token string) {
 
 		apuesta, err := svc.Apostar(r.Context(), p, clave)
 		if err != nil {
+			if errors.Is(err, ErrPagosNoDisponible) {
+				// C4: el 503 es de Pagos, no del Motor; asi el circuito del
+				// Orquestador hacia el Motor no se abre por culpa de Pagos.
+				w.Header().Set(circuito.HeaderDependencia, "pagos")
+			}
 			estado, codigo, msg := traducir(err)
 			responderError(w, estado, codigo, msg)
 			return

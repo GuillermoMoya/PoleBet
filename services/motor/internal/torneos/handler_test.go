@@ -7,6 +7,8 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"testing"
+
+	"github.com/arquisoft/motor/internal/circuito"
 )
 
 const tokenPrueba = "token-del-orquestador-de-32-caracteres!"
@@ -80,12 +82,19 @@ func TestRedisFallaDa503(t *testing.T) {
 	if rec.Code != http.StatusServiceUnavailable || cuerpo["error"] == nil {
 		t.Fatalf("status %d, cuerpo %v", rec.Code, cuerpo)
 	}
+	// C4: el 503 es de Redis; el circuito del Orquestador no lo cuenta.
+	if got := rec.Header().Get(circuito.HeaderDependencia); got != "redis" {
+		t.Errorf("%s = %q, se esperaba redis", circuito.HeaderDependencia, got)
+	}
 }
 
 func TestSinRedisDa503(t *testing.T) {
 	rec, cuerpo := pedir(t, nil, tokenPrueba, "/internal/torneos/e1/jugadores/u1")
 	if rec.Code != http.StatusServiceUnavailable || cuerpo["error"] == nil {
 		t.Fatalf("status %d, cuerpo %v", rec.Code, cuerpo)
+	}
+	if got := rec.Header().Get(circuito.HeaderDependencia); got != "redis" {
+		t.Errorf("%s = %q, se esperaba redis", circuito.HeaderDependencia, got)
 	}
 }
 

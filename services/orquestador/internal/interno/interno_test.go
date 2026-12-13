@@ -221,3 +221,71 @@ func TestSinCuerpoNiClaveNoMandaEsosHeaders(t *testing.T) {
 		t.Errorf("X-Request-Id = %q, se esperaba uno generado de 32 caracteres", idPeticion)
 	}
 }
+
+// C4: con el destino caido, tras 5 fallos seguidos (dos peticiones de 3 y 2
+// intentos) el circuito se abre y la siguiente peticion responde
+// ErrNoDisponible al instante, sin llegar al servicio ni reintentar.
+func TestCircuitoAbiertoNoReintenta(t *testing.T) {
+	srv, llamadas := servidor(t, 503)
+	c := cliente(srv.URL)
+	get := Peticion{Metodo: "GET", Ruta: "/internal/wallets/u1"}
+
+	_, _ = c.Hacer(context.Background(), get) // 3 intentos: 3 fallos
+	_, _ = c.Hacer(context.Background(), get) // el 2.o intento es el 5.o fallo y abre
+	if got := llamadas.Load(); got != 5 {
+		t.Fatalf("llamadas = %d, se esperaban 5 antes de abrir", got)
+	}
+
+	inicio := time.Now()
+	_, err := c.Hacer(context.Background(), get)
+	if !errors.Is(err, ErrNoDisponible) {
+		t.Fatalf("err = %v, se esperaba ErrNoDisponible", err)
+	}
+	if d := time.Since(inicio); d > 100*time.Millisecond {
+		t.Errorf("con el circuito abierto tardo %v; se esperaba < 100 ms", d)
+	}
+	if got := llamadas.Load(); got != 5 {
+		t.Errorf("llamadas = %d, el circuito abierto no debe llegar al servicio", got)
+	}
+}
+
+// C4: un circuito por destino. Que Pagos este caido no corta las llamadas a
+// Usuarios.
+func TestCircuitoPorDestino(t *testing.T) {
+	caido, _ := servidor(t, 503)
+	sano, llamadasSano := servidor(t, 200)
+	pagos, usuarios := cliente(caido.URL), cliente(sano.URL)
+	get := Peticion{Metodo: "GET", Ruta: "/x"}
+
+	for i := 0; i < 3; i++ {
+		_, _ = pagos.Hacer(context.Background(), get)
+	}
+	if _, err := pagos.Hacer(context.Background(), get); !errors.Is(err, ErrNoDisponible) {
+		t.Fatalf("pagos: err = %v, se esperaba ErrNoDisponible", err)
+	}
+	resp, err := usuarios.Hacer(context.Background(), get)
+	if err != nil || resp.Estado != 200 || llamadasSano.Load() != 1 {
+		t.Errorf("usuarios: estado=%d err=%v llamadas=%d; su circuito debe seguir cerrado", resp.Estado, err, llamadasSano.Load())
+	}
+}
+
+// Los 4xx no abren el circuito: son respuestas normales del servicio.
+func TestCuatrocientosNoAbrenElCircuito(t *testing.T) {
+	srv, llamadas := servidor(t, 404)
+	c := cliente(srv.URL)
+	for i := 0; i < 10; i++ {
+		resp, err := c.Hacer(context.Background(), Peticion{Metodo: "GET", Ruta: "/x"})
+		if err != nil || resp.Estado != 404 {
+			t.Fatalf("intento %d: estado=%d err=%v", i+1, resp.Estado, err)
+		}
+	}
+	if got := llamadas.Load(); got != 10 {
+		t.Errorf("llamadas = %d, se esperaban 10", got)
+	}
+}
+
+func TestNombreDestino(t *testing.T) {
+	if got := nombreDestino("http://pagos:8000"); got != "pagos:8000" {
+		t.Errorf("nombreDestino = %q, se esperaba pagos:8000", got)
+	}
+}

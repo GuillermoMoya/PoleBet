@@ -13,6 +13,7 @@ import (
 	"log"
 	"net/http"
 
+	"github.com/arquisoft/motor/internal/circuito"
 	"github.com/arquisoft/motor/internal/httpx"
 )
 
@@ -48,6 +49,8 @@ func Register(mux *http.ServeMux, fuente Jugadores, token string) {
 			return
 		}
 		if fuente == nil {
+			// C4: el 503 es de Redis, no del Motor (ver circuito.HeaderDependencia).
+			w.Header().Set(circuito.HeaderDependencia, "redis")
 			httpx.EscribirJSON(w, http.StatusServiceUnavailable, map[string]string{"error": "el torneo en fichas no esta habilitado (sin Redis)"})
 			return
 		}
@@ -55,6 +58,7 @@ func Register(mux *http.ServeMux, fuente Jugadores, token string) {
 		j, ok, err := fuente.Jugador(r.Context(), eventoID, userID)
 		if err != nil {
 			log.Printf("torneos: leer jugador %s del evento %s: %v", userID, eventoID, err)
+			w.Header().Set(circuito.HeaderDependencia, "redis")
 			httpx.EscribirJSON(w, http.StatusServiceUnavailable, map[string]string{"error": "no se pudieron leer las fichas del torneo"})
 			return
 		}

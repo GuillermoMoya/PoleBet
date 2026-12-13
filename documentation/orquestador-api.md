@@ -388,6 +388,15 @@ Variables de entorno. Todas son obligatorias y sin valor por defecto (el servici
 - Un 500 tampoco se reintenta.
 - Si se agotan los intentos → 503 `servicio_no_disponible` (o un aviso, en la página SSR).
 
+### Circuit breaker (`internal/circuito`, escenario C4 del P4)
+
+- Un circuito por destino (Usuarios, Pagos y Motor), como transporte HTTP de cada `interno.Cliente`. Cada intento cuenta por separado.
+- Cuentan como fallo los mismos casos que se reintentan: error de red, timeout, 502, 503 y 504. Un 4xx o un 500 no cuentan, y una petición que el jugador cancela tampoco.
+- Con 5 fallos seguidos el circuito se abre: durante 30 s las llamadas a ese destino responden 503 `servicio_no_disponible` al instante, **sin reintentar**. Después deja pasar una llamada de prueba (semiabierto): si responde, el circuito se cierra; si falla, vuelve a abrirse otros 30 s.
+- Cada cambio de estado queda en el log: `circuito hacia pagos:8000: cerrado -> abierto`.
+- Header `X-Dependencia-Caida`: un servicio lo pone en un 5xx cuando el caído es otro servicio del que depende. El circuito no cuenta esas respuestas, porque el destino sí respondió. El Motor lo usa en `POST /internal/apuestas` cuando no alcanza a Pagos (`pagos`) y en `/internal/torneos/...` cuando falla Redis (`redis`). Sin el header, Pagos caído abriría también el circuito hacia el Motor y cortaría las fotos de §3.8.
+- El Motor tiene un solo circuito, compartido por todos sus clientes hacia Pagos (`services/motor/internal/circuito`).
+
 ### Traducción de errores
 
 Cada flujo traduce las respuestas del servicio que llama a la tabla de errores de §2: con Usuarios y Pagos, por el código HTTP (responden `{detail}`, FastAPI); con el Motor en `POST /internal/apuestas`, por el campo `codigo` de su cuerpo `{error, codigo}`. Un código que el flujo no espera → 500 `error_interno` (el detalle solo va al log). El Orquestador no reenvía esos cuerpos al front; la excepción son los 404 de §3.8.
