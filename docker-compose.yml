@@ -194,7 +194,8 @@ services:
       # del Front y se sirve con la SPA (ver services/front/Dockerfile).
       additional_contexts:
         visor: ./services/visor
-    container_name: arqui_front
+    # D1: sin container_name fijo para poder escalar (--scale front=N);
+    # con un nombre fijo, Compose no puede crear mas de un contenedor.
     restart: unless-stopped
     environment:
       PORT: "3000"
@@ -209,8 +210,11 @@ services:
       start_period: 10s
       start_interval: 2s
     # El Front (SSR) solo habla con el Gateway: basta la red de borde.
+    # D1: alias front-headless para que el mismo nginx.conf sirva en Compose y en k8s.
     networks:
-      - borde
+      borde:
+        aliases:
+          - front-headless
 
   # Admin (HU2-17/18/19/23, Iván). Sin puerto publicado: solo lo alcanza el
   # Gateway por gw_admin, que lo expone en /api/admin/ (escenario 2, T3-03).
@@ -282,7 +286,8 @@ services:
   orquestador:
     build:
       context: ./services/orquestador
-    container_name: arqui_orquestador
+    # D1: sin container_name fijo para poder escalar (--scale orquestador=N);
+    # con un nombre fijo, Compose no puede crear mas de un contenedor.
     restart: unless-stopped
     environment:
       USUARIOS_BASE_URL: http://usuarios:8001
@@ -316,9 +321,12 @@ services:
       start_period: 10s
       start_interval: 2s
     # gw_backend: lo llama el Gateway. orq_backend: llega a Usuarios, Pagos y Motor.
+    # D1: alias orquestador-headless para que el mismo nginx.conf sirva en Compose y en k8s.
     networks:
-      - gw_backend
-      - orq_backend
+      gw_backend:
+        aliases:
+          - orquestador-headless
+      orq_backend:
 
   # Usuarios (HU2-01/02, Misael). Dueño de PG Usuarios: cuentas, login,
   # JWT en cookie y GET /internal/auth para el auth_request del Gateway.
