@@ -40,9 +40,10 @@ kubectl label node <nombre del servidor> polebet/nodo=servidor
 
 En un k3s de un solo nodo (plan B o pruebas propias) se marca ese nodo y todo funciona igual.
 
-**Secrets y ConfigMaps (T4-03, William).** Cada Secret se monta solo en el pod que lo usa (escenario 4 del
-P3). Las variables secretas entran con `envFrom`, así que **las llaves del Secret son los nombres de las
-variables de entorno** del compose:
+**Secrets y ConfigMaps (T4-03, William).** Los crea `scripts/k8s-secretos.sh` a partir del `.env`, de las
+llaves de identidad y del certificado del Gateway, los mismos archivos que usa el compose. Cada Secret se monta
+solo en el pod que lo usa (escenario 4 del P3). Las variables secretas entran con `envFrom`, así que **las
+llaves del Secret son los nombres de las variables de entorno** del compose:
 
 | Objeto | Tipo | Llaves | Lo monta | Origen en el `.env` |
 |---|---|---|---|---|
@@ -53,37 +54,28 @@ variables de entorno** del compose:
 | `ingestor-env` | Secret | `MONGO_URI`, `RABBITMQ_URL`, `OPENF1_API_KEY` | ingestor | Igual que en el compose; `OPENF1_API_KEY` puede ir vacía |
 | `identidad-privada` | Secret | `identidad_llave_privada` | usuarios, en `/run/secrets/identidad_llave_privada` | `services/usuarios/llaves/identidad.key` |
 | `identidad-publica` | ConfigMap | `identidad.pub` | orquestador y motor, en `/etc/polebet/identidad.pub` | `services/usuarios/llaves/identidad.pub` |
+| `postgres-usuarios` | Secret | `POSTGRES_USER`, `POSTGRES_PASSWORD`, `POSTGRES_DB` | postgres-usuarios (`k8s/datos/`) | `USUARIOS_DB_USER`, `_PASSWORD`, `_NAME` |
+| `mongo` | Secret | `MONGO_INITDB_ROOT_USERNAME`, `MONGO_INITDB_ROOT_PASSWORD`, `MONGO_INITDB_DATABASE` | mongo (`k8s/datos/`) | `MONGO_USER`, `MONGO_PASSWORD`, `MONGO_DB` |
+| `rabbitmq` | Secret | `RABBITMQ_DEFAULT_USER`, `RABBITMQ_DEFAULT_PASS` | rabbitmq (`k8s/datos/`) | `RABBITMQ_USER`, `RABBITMQ_PASSWORD` |
+| `pagos-env` | Secret | `DATABASE_URL`, `TOKEN_DESDE_ORQUESTADOR`, `TOKEN_DESDE_MOTOR` | pagos (`apps/pagos/`) | `DATABASE_URL` con `postgres-pagos:5432`; `TOKEN_ORQUESTADOR_PAGOS`; `TOKEN_MOTOR_PAGOS` |
+| `pagos-consumer-env` | Secret | `DATABASE_URL`, `RABBITMQ_URL` | pagos-consumer (`apps/pagos/`) | Igual que en el compose; sin tokens de servicio |
+| `postgres-pagos` | Secret | `POSTGRES_USER`, `POSTGRES_PASSWORD`, `POSTGRES_DB` | postgres-pagos (`apps/pagos/`) | `PAGOS_DB_USER`, `_PASSWORD`, `_NAME` |
+| `gateway-tls` | Secret | `polebet.crt`, `polebet.key` | gateway, como volumen en `/etc/nginx/certs/` | `services/gateway/certs/` (la CA no entra al cluster) |
 
-El Front no lleva secretos.
-
-Mientras `scripts/k8s-secretos.sh` no esté en `main`, para probar en un k3s propio se pueden crear así
-(desde la raíz del repo, con el `.env` cargado: `set -a; . ./.env; set +a`):
+El Front no lleva secretos. Las variables no secretas de Pagos (`COP_PER_TOKEN`, `EVENT_*`) van en el `env:` de
+su Deployment, como en el resto.
 
 ```bash
-kubectl -n polebet create secret generic usuarios-env \
-  --from-literal=DATABASE_URL="postgresql+psycopg://$USUARIOS_DB_USER:$USUARIOS_DB_PASSWORD@postgres-usuarios:5432/$USUARIOS_DB_NAME" \
-  --from-literal=JWT_SECRET="$JWT_SECRET" \
-  --from-literal=TOKEN_DESDE_ORQUESTADOR="$TOKEN_ORQUESTADOR_USUARIOS" \
-  --from-literal=ADMIN_EMAIL="$ADMIN_EMAIL" --from-literal=ADMIN_PASSWORD="$ADMIN_PASSWORD"
-kubectl -n polebet create secret generic orquestador-env \
-  --from-literal=TOKEN_HACIA_USUARIOS="$TOKEN_ORQUESTADOR_USUARIOS" \
-  --from-literal=TOKEN_HACIA_PAGOS="$TOKEN_ORQUESTADOR_PAGOS" \
-  --from-literal=TOKEN_HACIA_MOTOR="$TOKEN_ORQUESTADOR_MOTOR"
-kubectl -n polebet create secret generic admin-env \
-  --from-literal=RABBITMQ_URL="amqp://$RABBITMQ_USER:$RABBITMQ_PASSWORD@rabbitmq:5672/"
-kubectl -n polebet create secret generic motor-env \
-  --from-literal=MONGO_URI="mongodb://$MONGO_USER:$MONGO_PASSWORD@mongo:27017/$MONGO_DB?authSource=admin" \
-  --from-literal=TOKEN_DESDE_ORQUESTADOR="$TOKEN_ORQUESTADOR_MOTOR" \
-  --from-literal=TOKEN_HACIA_PAGOS="$TOKEN_MOTOR_PAGOS"
-kubectl -n polebet create secret generic ingestor-env \
-  --from-literal=MONGO_URI="mongodb://$MONGO_USER:$MONGO_PASSWORD@mongo:27017/$MONGO_DB?authSource=admin" \
-  --from-literal=RABBITMQ_URL="amqp://$RABBITMQ_USER:$RABBITMQ_PASSWORD@rabbitmq:5672/" \
-  --from-literal=OPENF1_API_KEY="${OPENF1_API_KEY:-}"
-kubectl -n polebet create secret generic identidad-privada \
-  --from-file=identidad_llave_privada=services/usuarios/llaves/identidad.key
-kubectl -n polebet create configmap identidad-publica \
-  --from-file=identidad.pub=services/usuarios/llaves/identidad.pub
+kubectl apply -f k8s/namespace.yaml
+scripts/k8s-secretos.sh                 # todos: apps, datos, pagos y gateway
+scripts/k8s-secretos.sh apps datos      # solo esos grupos
+KUBECTL="sudo kubectl" scripts/k8s-secretos.sh   # en el servidor de k3s
 ```
+
+El script revisa antes de tocar el cluster que el `.env` tenga todo, que los cuatro tokens tengan 32 caracteres
+o más y sean distintos, y que existan las llaves y el certificado. Los valores pasan por archivos temporales y
+no por la línea de comandos. Se puede repetir: crea lo que falta y actualiza lo demás. Un pod lee sus variables
+solo al arrancar, así que después de cambiar un valor hay que correr `kubectl rollout restart deploy -n polebet`.
 
 Las variables que no son secretas van en el `env:` de cada Deployment, con los mismos valores del
 `.env.example` (`JWT_EXPIRE_MINUTES`, `MONGO_DB`, ventanas del mercado, fichas del torneo…). Si alguien cambia

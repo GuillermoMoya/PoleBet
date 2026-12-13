@@ -139,7 +139,7 @@ func (c *clienteOpenF1) pedir(ctx context.Context, destino string) ([]Registro, 
 
 		for _, crudo := range crudos {
 			var reg Registro
-			// [EVIDENCIA - I1 DESPUÉS]: Aquí ocurre la magia.
+			// [EVIDENCIA - I1]: Atrapa el error del registro individual.
 			// Si el registro está malformado, se atrapa el error.
 			if err := json.Unmarshal(crudo, &reg); err != nil {
 				log.Printf("ERROR [I1-ADAPTER]: Registro OpenF1 inválido rechazado. Detalle: %v. Registro: %s", err, string(crudo))

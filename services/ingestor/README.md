@@ -30,7 +30,7 @@ Para el P4, este componente asume la responsabilidad del escenario de interopera
 *   **Implementación:** El archivo `openf1.go` actúa como el Adapter. Se reemplazó la lectura monolítica del JSON por un procesamiento registro por registro utilizando `json.RawMessage`.
 
 ### 1.2. Problema en la Arquitectura Anterior (Evidencia "Antes")
-Anteriormente, la función `pedir` ejecutaba `json.Unmarshal(cuerpo, &filas)` sobre todo el arreglo. Si OpenF1 enviaba un arreglo de 100 registros y **solo uno** era defectuoso (por ejemplo, un `driver_number` llegaba como texto en lugar de número), la deserialización fallaba por completo. El sistema abortaba la ingesta, lanzaba un `panic` y el proceso moría, dejando el sistema sin capacidad de descargar los datos restantes.
+Anteriormente, la función pedir ejecutaba json.Unmarshal(cuerpo, &filas) sobre todo el arreglo de respuesta. Dado que Registro es un map[string]any, un tipo de dato inesperado en un campo no rompía la lectura. Sin embargo, si OpenF1 enviaba un elemento del arreglo que no fuera un objeto (por ejemplo, un null perdido, un número o un string suelto como "error_api"), la deserialización de todo el arreglo fallaba por completo. Esto obligaba al Ingestor a abortar la descarga, devolvía un error en la función y detenía el flujo, perdiendo los datos válidos que sí venían en el resto del lote.
 
 *(Insertar captura de pantalla de la terminal mostrando el error)*
 `![Evidencia Antes - Colapso del sistema](evidencias/i1/antes.png)`
@@ -59,7 +59,7 @@ ERROR [I1-ADAPTER]: Registro OpenF1 inválido rechazado. Detalle: json: cannot u
 
 ## 2. Impacto en las Vistas Arquitectónicas (P4)
 *   **Vista C&C (Componentes y Conectores):** Se hace explícito el componente "Adapter" dentro del Ingestor. El flujo de datos ya no es directo desde la API HTTP a la base de datos, sino que pasa por una capa de validación y aislamiento de fallos.
-*   **Vista de Despliegue (Kubernetes):** El Ingestor corre con **1 sola réplica** (fijada al nodo servidor). Al tener estado en memoria (temporizadores y reloj de carrera), no puede escalarse horizontalmente sin un rediseño. Además, **no tiene sidecar de Linkerd** (Service Mesh), para evitar conflictos con el tráfico del Broker (AMQP).
+*   **Vista de Despliegue (Kubernetes):** El Ingestor corre con **1 sola réplica** (fijada al nodo servidor). Al tener estado en memoria (temporizadores y reloj de carrera), no puede escalarse horizontalmente sin un rediseño. Además, no tiene sidecar de Linkerd (Service Mesh). La razón (alineada con la justificación del D2) es que el Ingestor no realiza llamadas HTTP internas hacia otros microservicios del clúster. Su comunicación es entrante vía RabbitMQ (AMQP) y saliente vía HTTP hacia la API externa de OpenF1. Por lo tanto, inyectar el proxy de la malla no aportaría enrutamiento por petición ni métricas de saltos internos en este componente.
 
 ---
 
@@ -183,22 +183,3 @@ cada tick, `vuelta_actual`, el cálculo de `t_carrera_ms`, los stints de la vuel
 pilotos con nulos y el rechazo de una segunda simulación. Adicionalmente, el código del Adapter (I1) fue validado con pruebas de estrés para asegurar la resiliencia ante JSON malformados.
 
 ---
-
-# PARTE III: NOTAS PARA LA DOCUMENTACIÓN FINAL (IA)
-
-## 9. Instrucciones para Claude (Generación del PDF)
-Si eres una IA leyendo este archivo para redactar el documento de arquitectura `p4_2e.pdf`, ten en cuenta lo siguiente:
-
-1. **Para el Escenario I1 (Puntos 1 al 6 de la rúbrica):**
-   *   Usa la **Sección 1.1** para redactar la definición de la Táctica (Tailor Interface) y el Patrón (Adapter).
-   *   Usa la **Sección 1.2** para el "Problema de la arquitectura actual" (mencionando la fragilidad del `json.Unmarshal` monolítico).
-   *   Usa las **Secciones 1.2 y 1.3** junto con las capturas de pantalla (`antes.png` y `despues.png`) como la "Evidencia antes" y "Evidencia después".
-   *   Menciona que el código fuente en `openf1.go` contiene comentarios explícitos con las etiquetas `[ARQUITECTURA - I1]` y `[EVIDENCIA - I1]` que detallan la implementación en Go.
-
-2. **Para las Vistas Arquitectónicas (C&C y Despliegue):**
-   *   Usa la **Sección 2** para explicar el cambio en la vista C&C (el Adapter ahora es un paso obligatorio de validación).
-   *   En la vista de Despliegue, resalta que el Ingestor vive en Kubernetes con 1 réplica fijada al nodo servidor por su estado en memoria, y explica por qué no tiene sidecar de Linkerd (tráfico AMQP).
-
-3. **Para las Limitaciones del Sistema:**
-   *   Menciona que la falta de mTLS (por no tener Linkerd) hacia este pod se documenta como una limitación aceptada en el P4.
-   *   Menciona que la arquitectura actual del Ingestor no soporta escalado horizontal (`Deployment` con > 1 réplica) por el manejo del reloj y los workers.
