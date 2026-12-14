@@ -1,0 +1,12 @@
+$ curl -sk -X POST https://100.77.200.64/api/registro ... (s5@prueba.com)
+{"usuario":{"id":"6a91f8b3-41ff-4e1a-9d88-b33db9c4848b","nombre":"Prueba S5","email":"s5@prueba.com","rol":"player"}}
+
+intento 1 -> 401
+intento 2 -> 401
+intento 3 -> 401
+intento 4 -> 401
+intento 5 -> 429
+intento 6 -> 429
+intento 7 -> 429
+intento 8 -> 429
+{"detail":"Demasiados intentos fallidos. Intenta de nuevo en 22 segundos"}

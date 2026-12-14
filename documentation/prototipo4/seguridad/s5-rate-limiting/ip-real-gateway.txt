@@ -1,0 +1,4 @@
+$ kubectl logs deploy/gateway -n polebet --since=1m | grep 'auth/login' | tail -3
+100.82.122.92 - [14/Dec/2026:16:32:18 +0000] "POST /api/auth/login HTTP/1.1" 429 10.43.14.58:8001
+100.82.122.92 - [14/Dec/2026:16:32:19 +0000] "POST /api/auth/login HTTP/1.1" 429 10.43.14.58:8001
+100.82.122.92 - [14/Dec/2026:16:32:21 +0000] "POST /api/auth/login HTTP/1.1" 429 10.43.14.58:8001
