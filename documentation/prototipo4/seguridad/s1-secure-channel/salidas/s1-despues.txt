@@ -1,0 +1,114 @@
+Script started on 2026-12-13 22:31:00-05:00 [COMMAND="bash -v ~/s1-despues-limpio.sh" TERM="xterm-256color" TTY="/dev/pts/0" COLUMNS="121" LINES="40"]
+#!/usr/bin/env bash
+# S1 Secure Channel - DESPUES - pruebas 1 a 5 en el cluster
+
+# ================= VARIABLES =================
+export KUBECONFIG=~/.kube/polebet.yaml           # kubeconfig del cluster (control plane de Tomás)
+REPO=~/polebets                                  # raíz del repo en Kali
+IP_SERVIDOR=100.77.200.64                        # IP Tailscale de Tomás
+CA=$REPO/services/gateway/certs/ca.crt           # CA local del equipo
+CURL=curl
+C="$CURL --ssl-no-revoke --cacert $CA"           # curl que verifica con nuestra CA
+NS=polebet                                       # namespace de PoleBet
+cd $REPO || exit 1
+
+echo "=== S1 Secure Channel | DESPUES | ${PC:-PC1} | $(date '+%F %T') ==="
+=== S1 Secure Channel | DESPUES | PC1 | 2026-12-13 22:31:00 ===
+GW=$(kubectl -n $NS get pod -l app=gateway -o jsonpath='{.items[0].metadata.name}'); echo "GW=$GW"
+GW=gateway-6696586fbf-mfk6b
+[ -z "$GW" ] && { echo "kubectl no conecta: revisa $KUBECONFIG"; exit 1; }
+
+# ================= PRUEBA 1 =================
+echo; echo "=== Prueba 1: el certificado lleva la IP del servidor y es el que sirve el Gateway ==="
+
+=== Prueba 1: el certificado lleva la IP del servidor y es el que sirve el Gateway ===
+kubectl -n $NS get secret gateway-tls -o jsonpath='{.data.polebet\.crt}' | base64 -d > /tmp/polebet.crt
+openssl x509 -in /tmp/polebet.crt -noout -ext subjectAltName
+X509v3 Subject Alternative Name: 
+    DNS:localhost, DNS:gateway, DNS:gateway.polebet.svc.cluster.local, IP Address:127.0.0.1, IP Address:100.77.200.64
+openssl x509 -in /tmp/polebet.crt -noout -fingerprint -sha256
+sha256 Fingerprint=A9:A4:6F:FF:99:5D:F8:0F:20:4A:9E:EB:34:86:5C:B2:AF:96:00:60:75:A0:63:B5:BD:D8:A7:56:AC:0C:86:7B
+openssl s_client -connect $IP_SERVIDOR:443 </dev/null 2>/dev/null | openssl x509 -noout -fingerprint -sha256
+sha256 Fingerprint=A9:A4:6F:FF:99:5D:F8:0F:20:4A:9E:EB:34:86:5C:B2:AF:96:00:60:75:A0:63:B5:BD:D8:A7:56:AC:0C:86:7B
+
+# ================= PRUEBA 2 =================
+echo; echo "=== Prueba 2: HTTP redirige a HTTPS y el canal es TLS 1.3 verificado ==="
+
+=== Prueba 2: HTTP redirige a HTTPS y el canal es TLS 1.3 verificado ===
+$CURL -sI http://$IP_SERVIDOR/login | grep -iE '^HTTP|^location'
+HTTP/1.1 301 Moved Permanently
+Location: https://100.77.200.64/login
+openssl s_client -connect $IP_SERVIDOR:443 -CAfile $CA -verify_ip $IP_SERVIDOR </dev/null 2>/dev/null | grep -E 'Cipher is|Verify return' | head -2
+New, TLSv1.3, Cipher is TLS_AES_256_GCM_SHA384
+Verify return code: 0 (ok)
+$C -s https://$IP_SERVIDOR/health; echo "  exit con CA=$?"
+{"estado":"ok","servicio":"gateway"}  exit con CA=0
+$CURL -s https://$IP_SERVIDOR/health; echo "exit sin CA=$?"
+exit sin CA=60
+
+# ================= PRUEBA 3 =================
+echo; echo "=== Prueba 3: la cookie de sesion solo viaja por HTTPS ==="
+
+=== Prueba 3: la cookie de sesion solo viaja por HTTPS ===
+$C -s -X POST https://$IP_SERVIDOR/api/registro -H 'Content-Type: application/json' -d '{"nombre":"Ana","email":"ana@prueba.co","contrasena":"clave-de-ana-123"}'; echo
+{"error":"Este correo ya está registrado","codigo":"correo_registrado"}
+
+$C -si -X POST https://$IP_SERVIDOR/api/auth/login -H 'Content-Type: application/json' -d '{"email":"ana@prueba.co","password":"clave-de-ana-123"}' | grep -iE '^HTTP|set-cookie' | sed -E 's/(session=)[^;]+/\1<recortada>/'
+HTTP/1.1 200 OK
+set-cookie: session=<recortada>; HttpOnly; Max-Age=7200; Path=/; SameSite=lax; Secure
+
+# ================= PRUEBA 4 =================
+echo; echo "=== Prueba 4: la captura del trafico en el 443 no muestra la contrasena ==="
+
+=== Prueba 4: la captura del trafico en el 443 no muestra la contrasena ===
+CAP=s1cap$(date +%H%M%S)                         # nombre del contenedor temporal de captura
+kubectl -n $NS debug "$GW" --image=nicolaka/netshoot --profile=netadmin --container=$CAP -- timeout 40 tcpdump -l -i any -A -s 0 'tcp dst port 443' >/dev/null
+for i in $(seq 1 60); do [ -n "$(kubectl -n $NS get pod $GW -o jsonpath="{.status.ephemeralContainerStatuses[?(@.name==\"$CAP\")].state.running}")" ] && break; sleep 2; done
+sleep 3
+$C -s -w '\n%{http_code}\n' -X POST https://$IP_SERVIDOR/api/auth/login -H 'Content-Type: application/json' -d '{"email":"ana@prueba.co","password":"clave-de-ana-123"}'
+{"id":"8ded03c3-f9d6-4f14-bc60-69fce60c98f9","nombre":"Ana","email":"ana@prueba.co","rol":"player"}
+200
+for i in $(seq 1 30); do [ -n "$(kubectl -n $NS get pod $GW -o jsonpath="{.status.ephemeralContainerStatuses[?(@.name==\"$CAP\")].state.terminated}")" ] && break; sleep 2; done
+echo "--- captura (lineas con ' IP ' o 'password'):"
+--- captura (lineas con ' IP ' o 'password'):
+kubectl -n $NS logs $GW -c $CAP | grep -a -E 'password| IP ' | cut -c1-150
+03:31:04.761586 eth0  In  IP 10.42.3.0.10915 > gateway-6696586fbf-mfk6b.443: Flags [S], seq 2254206233, win 64480, options [mss 1240,sackOK,TS val 177
+03:31:04.769536 eth0  In  IP 10.42.3.0.10915 > gateway-6696586fbf-mfk6b.443: Flags [.], ack 673940888, win 63, options [nop,nop,TS val 1779532476 ecr 
+03:31:04.772024 eth0  In  IP 10.42.3.0.10915 > gateway-6696586fbf-mfk6b.443: Flags [.], seq 0:1178, ack 1, win 63, options [nop,nop,TS val 1779532478 
+03:31:04.772586 eth0  In  IP 10.42.3.0.10915 > gateway-6696586fbf-mfk6b.443: Flags [P.], seq 1178:1675, ack 1, win 63, options [nop,nop,TS val 1779532
+03:31:04.781540 eth0  In  IP 10.42.3.0.10915 > gateway-6696586fbf-mfk6b.443: Flags [.], ack 891, win 63, options [nop,nop,TS val 1779532488 ecr 424847
+03:31:04.781576 eth0  In  IP 10.42.3.0.10915 > gateway-6696586fbf-mfk6b.443: Flags [P.], seq 1675:1755, ack 891, win 63, options [nop,nop,TS val 17795
+03:31:04.783996 eth0  In  IP 10.42.3.0.10915 > gateway-6696586fbf-mfk6b.443: Flags [P.], seq 1755:1976, ack 891, win 63, options [nop,nop,TS val 17795
+03:31:04.790995 eth0  In  IP 10.42.3.0.10915 > gateway-6696586fbf-mfk6b.443: Flags [.], ack 1465, win 63, options [nop,nop,TS val 1779532498 ecr 42484
+03:31:05.006279 eth0  In  IP 10.42.3.0.10915 > gateway-6696586fbf-mfk6b.443: Flags [P.], seq 1976:2000, ack 2042, win 63, options [nop,nop,TS val 1779
+03:31:05.006289 eth0  In  IP 10.42.3.0.10915 > gateway-6696586fbf-mfk6b.443: Flags [F.], seq 2000, ack 2042, win 63, options [nop,nop,TS val 177953271
+03:31:05.014029 eth0  In  IP 10.42.3.0.10915 > gateway-6696586fbf-mfk6b.443: Flags [.], ack 2043, win 63, options [nop,nop,TS val 1779532721 ecr 42484
+
+# ================= PRUEBA 5 =================
+echo; echo "=== Prueba 5: la llave de la CA no esta en el cluster ==="
+
+=== Prueba 5: la llave de la CA no esta en el cluster ===
+kubectl -n $NS exec deploy/gateway -- ls /etc/nginx/certs
+Defaulted container "gateway" out of: gateway, s1cap223101 (ephem)
+polebet.crt
+polebet.key
+kubectl -n $NS get secrets -o go-template='{{range .items}}{{.metadata.name}}:{{range $k, $v := .data}} {{$k}}{{end}}{{"\n"}}{{end}}'
+admin-env: RABBITMQ_URL
+gateway-tls: polebet.crt polebet.key
+identidad-privada: identidad_llave_privada
+ingestor-env: MONGO_URI OPENF1_API_KEY RABBITMQ_URL
+mongo: MONGO_INITDB_DATABASE MONGO_INITDB_ROOT_PASSWORD MONGO_INITDB_ROOT_USERNAME
+motor-env: MONGO_URI TOKEN_DESDE_ORQUESTADOR TOKEN_HACIA_PAGOS
+orquestador-env: TOKEN_HACIA_MOTOR TOKEN_HACIA_PAGOS TOKEN_HACIA_USUARIOS
+pagos-consumer-env: DATABASE_URL RABBITMQ_URL
+pagos-env: DATABASE_URL TOKEN_DESDE_MOTOR TOKEN_DESDE_ORQUESTADOR
+postgres-pagos: POSTGRES_DB POSTGRES_PASSWORD POSTGRES_USER
+postgres-usuarios: POSTGRES_DB POSTGRES_PASSWORD POSTGRES_USER
+rabbitmq: RABBITMQ_DEFAULT_PASS RABBITMQ_DEFAULT_USER
+usuarios-env: ADMIN_EMAIL ADMIN_PASSWORD DATABASE_URL JWT_SECRET TOKEN_DESDE_ORQUESTADOR
+
+echo; echo "=== Fin S1 DESPUES ${PC:-PC1} | $(date '+%F %T') ==="
+
+=== Fin S1 DESPUES PC1 | 2026-12-13 22:31:44 ===
+
+Script done on 2026-12-13 22:31:44-05:00 [COMMAND_EXIT_CODE="0"]

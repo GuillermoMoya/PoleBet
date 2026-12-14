@@ -3,17 +3,18 @@
 **Dueño:** Juan Diego
 **Patrón del P3:** Secure Channel
 **Táctica (Bass, §11.2):** *Encrypt data* (resistir)
-**Rama:** `p4/seguridad-s1-v2`
+**Rama:** `p4/seguridad-s1-evidencia`
 
 En el P4 todo pasa a k3s, y el escenario 1 del P3 se tiene que seguir cumpliendo.
 El tramo cliente → Gateway viaja cifrado con TLS, `http://` redirige a `https://`,
 la cookie de sesión lleva `Secure`, y nadie que capture el tráfico lee la contraseña.
 
-**El "antes" no se repite.** Es el del P3, congelado en el tag `p3-final`: sección 4.1,
-"Escenario 1 — Secure Channel", de `p3_2e.pdf` (la contraseña en claro en la captura del
-puerto 80 y la cookie sin `Secure`). Aquí va solo el "después" en Kubernetes: cada
-comando, lo que se espera ver y el espacio para la captura de cada punto de control
-(PC1, PC2, PC3).
+**El "antes" es el "después" del P3.** El Secure Channel ya estaba aplicado en Compose: la
+sección 4.1, "Escenario 1 — Secure Channel", de `p3_2e.pdf` (tag `p3-final`) muestra el
+`301` a HTTPS, TLS 1.3 verificado, la cookie con `Secure` y la captura del 443 sin la
+contraseña (`despues-wireshark.png`). Aquí va el "después" en Kubernetes: las mismas
+pruebas en el cluster del equipo, con sus comandos, lo esperado y lo que salió
+([Resultado en el cluster del equipo](#resultado-en-el-cluster-del-equipo-13-de-diciembre)).
 
 ## Qué cambia respecto al P3
 
@@ -120,10 +121,7 @@ Las dos huellas iguales prueban que el Gateway sirve el certificado recién gene
 Si son distintas, el Secret o el pod son de antes: se repiten los pasos 1 y 2 de
 "Antes de empezar".
 
-| PC | Captura |
-|---|---|
-| PC1 | `img/pc1-01-certificado.png` |
-| PC3 | `img/pc3-01-certificado.png` |
+Captura: [`img/despues-01-certificado.png`](img/despues-01-certificado.png).
 
 ### 2. HTTP redirige a HTTPS y el canal es TLS 1.3 verificado
 
@@ -153,12 +151,7 @@ exit sin CA=60
 - **Si el curl con CA da `exit=60`,** el certificado no tiene esa IP en el SAN, o en
   Windows se está usando el curl de Git Bash (ver "Variables").
 
-| PC | Captura |
-|---|---|
-| PC1 | `img/pc1-02-redireccion-tls.png` |
-| PC2 (load-balancer) | `img/pc2a-02-redireccion-tls.png` |
-| PC2 (service-mesh) | `img/pc2b-02-redireccion-tls.png` |
-| PC3 | `img/pc3-02-redireccion-tls.png` |
+Captura: [`img/despues-02-redireccion-tls.png`](img/despues-02-redireccion-tls.png).
 
 ### 3. La cookie de sesión solo viaja por HTTPS
 
@@ -179,12 +172,7 @@ set-cookie: session=eyJhbGciOi...; HttpOnly; Max-Age=7200; Path=/; SameSite=lax;
 `Secure` hace que el navegador nunca mande la cookie por `http://`. En la captura se
 recorta el valor de la cookie.
 
-| PC | Captura |
-|---|---|
-| PC1 | `img/pc1-03-cookie-secure.png` |
-| PC2 (load-balancer) | `img/pc2a-03-cookie-secure.png` |
-| PC2 (service-mesh) | `img/pc2b-03-cookie-secure.png` |
-| PC3 | `img/pc3-03-cookie-secure.png` |
+Captura: [`img/despues-03-cookie-secure.png`](img/despues-03-cookie-secure.png).
 
 ### 4. La captura del tráfico en el 443 no muestra la contraseña
 
@@ -241,10 +229,7 @@ Notas sobre `kubectl debug`:
 sudo timeout 90 tcpdump -l -i any -A -s 0 'tcp dst port 443' | grep -a --line-buffered -E 'password| IP '
 ```
 
-| PC | Captura |
-|---|---|
-| PC1 | `img/pc1-04-captura-443.png` |
-| PC3 | `img/pc3-04-captura-443.png` |
+Captura: [`img/despues-04-captura-443.png`](img/despues-04-captura-443.png).
 
 ### 5. La llave de la CA no está en el cluster
 
@@ -269,12 +254,9 @@ gateway-tls: polebet.crt polebet.key
 El `go-template` imprime solo el nombre de cada Secret y sus claves, nunca los valores, así
 que la salida se puede capturar sin exponer nada.
 
-| PC | Captura |
-|---|---|
-| PC1 | `img/pc1-05-sin-llave-ca.png` |
-| PC3 | `img/pc3-05-sin-llave-ca.png` |
+Captura: [`img/despues-05-sin-llave-ca.png`](img/despues-05-sin-llave-ca.png).
 
-### 6. Después del merge de la malla (PC2 de `p4/service-mesh` y PC3)
+### 6. Después del merge de la malla
 
 Según el D2, el Gateway queda **sin** sidecar de Linkerd: es el borde y termina el TLS del
 cliente. Se comprueba que siga así después del merge de la malla.
@@ -292,17 +274,19 @@ gateway-xxxxx     gateway
 
 Después se repiten las pruebas 2, 3 y 4, que tienen que salir iguales.
 
-| PC | Captura |
-|---|---|
-| PC2 (service-mesh) | `img/pc2b-06-gateway-sin-sidecar.png` |
-| PC3 | `img/pc3-06-gateway-sin-sidecar.png` |
+**Fuera del alcance de esta entrega.** No se corrió porque, cuando se tomó la evidencia, el
+D2 (`p4/service-mesh`) no estaba mergeado. El S1 no depende de ella: la rama del D2 no anota el
+Deployment del Gateway, así que la malla no le agrega sidecar. Si se quiere confirmar con la
+malla puesta, basta el comando de arriba.
 
 ---
 
-## Configuración que se revisa en el PC1
+## Configuración del Gateway en el cluster
 
 Los manifiestos del Gateway (`k8s/apps/gateway/`, #67) y `scripts/k8s-secretos.sh` (#70) ya
-están en `main`. En el PC1 se confirma que el cluster quedó como dicen:
+están en `main`. Con estos comandos se confirma que el cluster quedó como dicen. En la corrida
+del 13 de diciembre solo se revisó el montaje del certificado (prueba 5); el resto queda
+como verificación opcional:
 
 | Qué | Comando | Lo esperado |
 |---|---|---|
@@ -321,17 +305,45 @@ contenedores de Docker, sin Tailscale) con `main` y los Secrets del #70, entrand
 - TLS 1.3 con la CA verificada, y `http://` redirige con `301`.
 - La cookie de sesión sale con `Secure`.
 
-Sirve para saber que los comandos funcionan; la evidencia del documento sale del PC3 en el
-cluster del equipo.
+Sirvió para saber que los comandos funcionaban antes de tener el cluster del equipo.
 
-## Cuándo se corre
+## Resultado en el cluster del equipo (13 de diciembre)
 
-| Punto de control | Cuándo | Pruebas |
+Corrida única, el domingo 13 de diciembre de 2026 de 22:31:00 a 22:31:44, en el cluster k3s del
+equipo unido por Tailscale. Por falta de tiempo no se hicieron los puntos de control
+intermedios: las pruebas 1 a 5 se corrieron una sola vez, con `main` después del merge del
+D1 (#72) y sin la malla del D2.
+
+- **Servidor:** `jarvis` (Tomás), IP de Tailscale `100.77.200.64`. Es la IP del SAN y la de
+  `https://`.
+- **Cliente:** `kali`, uno de los agentes del cluster, con `kubectl` sobre el kubeconfig
+  del servidor.
+- **Comandos:** [`comandos/s1-despues-limpio.sh`](comandos/s1-despues-limpio.sh), que corre
+  las pruebas 1 a 5 tal como están arriba; se grabó con
+  `script -c "bash -v ~/s1-despues-limpio.sh"`, que deja cada comando antes de su salida.
+  [`comandos/s1-despues.sh`](comandos/s1-despues.sh) es la misma secuencia con
+  comprobaciones `[OK]`/`[FALLA]`, para diagnosticar si algo sale mal.
+- **Salida completa:** [`salidas/s1-despues.txt`](salidas/s1-despues.txt). El valor de la
+  cookie va recortado.
+
+| Prueba | Resultado | Captura |
 |---|---|---|
-| PC1 | En cuanto el cluster del equipo esté arriba. La tanda 1 ya está en `main` | 1 a 5 y la tabla de configuración |
-| PC2 (load-balancer) | El D1 ya entró (#72), así que el cluster se levanta con él: esta corrida sale junto con el PC1 | 2 y 3 |
-| PC2 (service-mesh) | Después del merge de `p4/service-mesh` | 2, 3 y 6 |
-| PC3 | Con todo mergeado. Es la evidencia que va al documento | 1 a 6 |
+| 1. SAN y huella | El SAN incluye `IP Address:100.77.200.64` y `DNS:gateway.polebet.svc.cluster.local`. La huella del Secret `gateway-tls` y la del certificado que sirve el Gateway son la misma (`A9:A4:6F:…:86:7B`) | ![Prueba 1](img/despues-01-certificado.png) |
+| 2. Redirect y TLS | `http://` responde `301` con `Location: https://100.77.200.64/login`; `TLSv1.3`, `TLS_AES_256_GCM_SHA384`, `Verify return code: 0 (ok)` con `-verify_ip`; `exit con CA=0` y `exit sin CA=60` | ![Prueba 2](img/despues-02-redireccion-tls.png) |
+| 3. Cookie | Registro `409` (Ana ya existía); login `200` con `set-cookie: session=…; HttpOnly; Max-Age=7200; Path=/; SameSite=lax; Secure` | ![Prueba 3](img/despues-03-cookie-secure.png) |
+| 4. Captura del 443 | Login `200` durante la captura; tcpdump vio 11 paquetes del login hacia el 443 del Gateway y ninguna línea con `password` | ![Prueba 4](img/despues-04-captura-443.png) |
+| 5. Llave de la CA | En `/etc/nginx/certs` solo están `polebet.crt` y `polebet.key`; `gateway-tls` tiene solo esas dos claves y ningún Secret tiene `ca.key` | ![Prueba 5](img/despues-05-sin-llave-ca.png) |
+| 6. Gateway sin sidecar | Fuera del alcance de esta entrega (ver la prueba 6) | — |
+
+**El escenario se cumple en Kubernetes igual que en Compose:** el cliente verifica el Gateway
+con la CA del proyecto, todo el tráfico externo va por TLS 1.3, la cookie nunca viaja por
+HTTP y la contraseña no aparece en la red.
+
+**Sobre la IP de origen en la prueba 4.** Los paquetes llegan desde `10.42.3.0`, una IP de la
+red de pods y no la de Tailscale de Kali. Es porque el cliente era un nodo del cluster: en un
+nodo, kube-proxy atiende localmente la IP del LoadBalancer y reescribe el origen al mandar el
+paquete al pod del Gateway en `jarvis`. Para el S1 no cambia nada. Para el S5 no sirve como
+evidencia de la IP real del cliente: esa prueba se hace desde una máquina que no sea nodo.
 
 ## Qué cambia en las vistas
 
