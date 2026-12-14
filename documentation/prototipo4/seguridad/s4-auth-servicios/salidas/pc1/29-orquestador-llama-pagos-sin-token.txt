@@ -1,0 +1,4 @@
+$ kx orquestador sh -c "wget -T 5 -qO- http://pagos:8000/internal/wallets/$VICTIMA 2>&1"
+wget: server returned error: HTTP/1.1 401 Unauthorized
+command terminated with exit code 1
+

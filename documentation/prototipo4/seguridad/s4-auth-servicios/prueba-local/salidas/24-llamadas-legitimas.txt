@@ -1,0 +1,11 @@
+$ echo "--- Motor -> Pagos con TOKEN_HACIA_PAGOS:"; kx motor sh -c 'wget -T 5 -qO- --header "X-Internal-Service-Token: $TOKEN_HACIA_PAGOS" http://pagos:8000/internal/wallets/'$VICTIMA; echo; echo "--- Orquestador -> Pagos con TOKEN_HACIA_PAGOS:"; kx orquestador sh -c 'wget -T 5 -qO- --header "X-Internal-Service-Token: $TOKEN_HACIA_PAGOS" http://pagos:8000/internal/wallets/'$VICTIMA; echo; echo "--- Orquestador -> Motor (GET /internal/dinamica-actual):"; for v in TOKEN_HACIA_PAGOS TOKEN_HACIA_MOTOR; do printf '  con %-18s ' $v; echo "$(kx orquestador sh -c "wget -T 5 -qO- --header \"X-Internal-Service-Token: \$$v\" http://motor:8080/internal/dinamica-actual 2>&1")"; done
+--- Motor -> Pagos con TOKEN_HACIA_PAGOS:
+{"user_id":"f6cda0d5-02ed-40a6-9ffc-dba0cc492152","balance":20,"cop_por_token":1000}
+--- Orquestador -> Pagos con TOKEN_HACIA_PAGOS:
+{"user_id":"f6cda0d5-02ed-40a6-9ffc-dba0cc492152","balance":20,"cop_por_token":1000}
+--- Orquestador -> Motor (GET /internal/dinamica-actual):
+  con TOKEN_HACIA_PAGOS  command terminated with exit code 1
+wget: server returned error: HTTP/1.1 401 Unauthorized
+  con TOKEN_HACIA_MOTOR  command terminated with exit code 1
+wget: server returned error: HTTP/1.1 404 Not Found
+

@@ -1,0 +1,3 @@
+$ curl -s -o /dev/null -w 'HTTP %{http_code}\n' --cacert $CA -H "X-User-Id: $VICTIMA" -H "X-User-Rol: player" $BASE_URL/api/billetera
+HTTP 401
+

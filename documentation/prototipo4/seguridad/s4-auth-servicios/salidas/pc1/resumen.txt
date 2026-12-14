@@ -1,0 +1,38 @@
+01-gateway-publico-borra-cabecera            HTTP 401 
+02-gateway-sin-cabecera                      HTTP 401 
+03-gateway-suplanta-billetera                HTTP 401 
+04-gateway-suplanta-pagina                   HTTP 401 
+05-gateway-suplanta-compra                   HTTP 401 
+06-pagos-suplanta-billetera                  sin conexion Connection refused 
+07-ws-motor-sin-cabecera                     HTTP/1.1 401 
+08-ws-motor-suplanta                         HTTP/1.1 401 
+09-jwt-secret-solo-en-usuarios               (ver archivo)
+10-cookie-fabricada-con-secreto-del-motor    HTTP 401 
+11-donde-esta-cada-llave                     (ver archivo)
+11k-que-monta-cada-deployment                (ver archivo)
+12-token-propio-con-sub-cambiado             HTTP 200 HTTP 401 
+13-token-firmado-con-otra-llave              HTTP 401 
+14-token-sin-firma-alg-none                  HTTP 401 
+15-token-hs256-con-secreto                   HTTP 401 
+16-token-real-reusado-despues-de-61s         HTTP 200 HTTP 401 
+17-ws-motor-token-alterado                   HTTP/1.1 401 
+18-que-token-tiene-cada-contenedor           (ver archivo)
+19-motor-llama-usuarios                      Connection refused Connection refused 
+20-pagos-llama-usuarios                      sin conexion Connection refused sin conexion Connection refused 
+21-pagos-llama-motor                         sin conexion Connection refused sin conexion Connection refused 
+22-usuarios-llama-pagos                      sin conexion Connection refused 
+23-orquestador-token-de-otro-destino         HTTP/1.1 401 HTTP/1.1 401 
+24-llamadas-legitimas                        HTTP/1.1 401 HTTP/1.1 404 
+25-tokens-de-servicio-en-los-secrets         (ver archivo)
+26-gateway-llama-usuarios-interno            HTTP 401 
+27-gateway-llama-motor-interno               HTTP 401 
+28-motor-llama-pagos-sin-token               HTTP/1.1 401 
+29-orquestador-llama-pagos-sin-token         HTTP/1.1 401 
+R1-login                                     HTTP 200 
+R2-billetera                                 HTTP 200 
+R3-compra                                    HTTP 201 
+R4-pagina-usuario                            HTTP 200 
+R5-apuesta-pasa-la-autenticacion             HTTP 404 
+R6-websocket-por-el-gateway                  HTTP/1.1 101 
+R7-admin-por-el-gateway                      HTTP 200 
+R8-registro-publico                          HTTP 201 

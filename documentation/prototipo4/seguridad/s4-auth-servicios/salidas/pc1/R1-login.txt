@@ -1,0 +1,4 @@
+$ curl -s -w '\nHTTP %{http_code}\n' --cacert $CA -c "$JAR_V" $BASE_URL/api/auth/login -H 'Content-Type: application/json' -d '{"email":"e4.victima@polebet.co","password":"Clave-e4-victima-123"}'
+{"id":"0d4e776a-b650-4e7f-8741-30575218186b","nombre":"Jugador S4","email":"e4.victima@polebet.co","rol":"player"}
+HTTP 200
+

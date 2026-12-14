@@ -1,0 +1,7 @@
+$ kx pagos python -c "import http.client as h
+try:
+    c = h.HTTPConnection('orquestador', 8081, timeout=5); c.request('GET', '/billetera', headers={'X-User-Id': '$VICTIMA', 'X-User-Rol': 'player'}); r = c.getresponse(); print(r.status, r.read().decode())
+except OSError as e:
+    print('sin conexion:', repr(e))"
+sin conexion: ConnectionRefusedError(111, 'Connection refused')
+

@@ -1,0 +1,5 @@
+$ curl -s -w '\nHTTP %{http_code}\n' --cacert $CA $BASE_URL/api/registro -H 'Content-Type: application/json' -d "{\"nombre\":\"S4 regresion\",\"email\":\"s4.regresion.$(date +%s)@polebet.co\",\"contrasena\":\"Clave-s4-regresion-123\"}"
+{"usuario":{"id":"eba50f98-1cac-4b3e-84bd-cc380f4beab9","nombre":"S4 regresion","email":"s4.regresion.1797215839@polebet.co","rol":"player"}}
+
+HTTP 201
+

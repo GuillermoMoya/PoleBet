@@ -1,0 +1,16 @@
+$ for s in orquestador usuarios pagos pagos-consumer motor; do echo "--- $s"; kx $s sh -c 'env | grep -E "^(TOKEN_|INTERNAL_API_TOKEN)" | sort | while IFS="=" read -r n v; do printf "  %-24s sha256=%s\n" "$n" "$(printf %s "$v" | sha256sum | cut -c1-12)"; done; env | grep -qE "^(TOKEN_|INTERNAL_API_TOKEN)" || echo "  (ningun token de servicio)"'; done
+--- orquestador
+  TOKEN_HACIA_MOTOR        sha256=463ac2dde479
+  TOKEN_HACIA_PAGOS        sha256=066329bd6dc9
+  TOKEN_HACIA_USUARIOS     sha256=9a0f300aab58
+--- usuarios
+  TOKEN_DESDE_ORQUESTADOR  sha256=9a0f300aab58
+--- pagos
+  TOKEN_DESDE_MOTOR        sha256=c6886caa361b
+  TOKEN_DESDE_ORQUESTADOR  sha256=066329bd6dc9
+--- pagos-consumer
+  (ningun token de servicio)
+--- motor
+  TOKEN_DESDE_ORQUESTADOR  sha256=463ac2dde479
+  TOKEN_HACIA_PAGOS        sha256=c6886caa361b
+

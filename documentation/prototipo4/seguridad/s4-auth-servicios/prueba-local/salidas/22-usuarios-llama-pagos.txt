@@ -1,0 +1,7 @@
+$ kx usuarios python -c "import os, http.client as h
+try:
+    c = h.HTTPConnection('pagos', 8000, timeout=5); c.request('GET', '/internal/wallets/$VICTIMA', headers={'X-Internal-Service-Token': os.environ['TOKEN_DESDE_ORQUESTADOR']}); r = c.getresponse(); print('TOKEN_DESDE_ORQUESTADOR ', r.status, r.read().decode())
+except OSError as e:
+    print('TOKEN_DESDE_ORQUESTADOR ', 'sin conexion:', repr(e))"
+TOKEN_DESDE_ORQUESTADOR  sin conexion: ConnectionRefusedError(111, 'Connection refused')
+

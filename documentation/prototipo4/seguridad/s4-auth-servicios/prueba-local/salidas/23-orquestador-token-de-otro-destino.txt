@@ -1,0 +1,7 @@
+$ for v in TOKEN_HACIA_PAGOS TOKEN_HACIA_MOTOR TOKEN_HACIA_USUARIOS; do printf '%-21s -> usuarios  ' $v; echo "$(kx orquestador sh -c "wget -T 5 -qO- --header \"X-Internal-Service-Token: \$$v\" http://usuarios:8001/internal/users/$VICTIMA 2>&1")"; done
+TOKEN_HACIA_PAGOS     -> usuarios  command terminated with exit code 1
+wget: server returned error: HTTP/1.1 401 Unauthorized
+TOKEN_HACIA_MOTOR     -> usuarios  command terminated with exit code 1
+wget: server returned error: HTTP/1.1 401 Unauthorized
+TOKEN_HACIA_USUARIOS  -> usuarios  {"id":"f6cda0d5-02ed-40a6-9ffc-dba0cc492152","nombre":"Jugador S4","email":"e4.victima@polebet.co","rol":"player"}
+

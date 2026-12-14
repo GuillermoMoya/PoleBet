@@ -1,0 +1,5 @@
+$ curl -s -i --max-time 3 --cacert $CA -b "$JAR_V" -H 'Connection: Upgrade' -H 'Upgrade: websocket' -H 'Sec-WebSocket-Version: 13' -H 'Sec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==' -H "Origin: $BASE_URL" $BASE_URL/api/ws | head -1; sleep 1; k logs deploy/motor -c motor --since=1m | grep "cliente WS" | tail -2
+HTTP/1.1 101 Switching Protocols
+2026/12/14 02:37:14 cliente WS conectado user_id="0d4e776a-b650-4e7f-8741-30575218186b" (total=1)
+2026/12/14 02:37:17 cliente WS desconectado user_id="0d4e776a-b650-4e7f-8741-30575218186b" (total=0)
+

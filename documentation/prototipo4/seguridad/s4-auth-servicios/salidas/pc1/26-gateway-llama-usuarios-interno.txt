@@ -1,0 +1,4 @@
+$ kx gateway curl -s -w '\nHTTP %{http_code}\n' http://usuarios:8001/internal/users/$VICTIMA
+{"detail":"Token de servicio inválido"}
+HTTP 401
+

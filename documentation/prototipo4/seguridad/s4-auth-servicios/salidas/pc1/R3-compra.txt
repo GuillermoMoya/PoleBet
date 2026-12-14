@@ -1,0 +1,5 @@
+$ curl -s -w '\nHTTP %{http_code}\n' --cacert $CA -b "$JAR_V" $BASE_URL/api/billetera/compras -H 'Content-Type: application/json' -H "Idempotency-Key: s4-regresion-$(date +%s)" -d '{"monto_cop":10000}'
+{"compra_id":1,"tokens_acreditados":10,"saldo":10,"creada_en":"2026-12-14T02:37:13.659059Z"}
+
+HTTP 201
+

@@ -1,0 +1,5 @@
+$ kx gateway curl -s -w '\nHTTP %{http_code}\n' http://motor:8080/internal/posiciones
+{"error":"servicio no autorizado"}
+
+HTTP 401
+

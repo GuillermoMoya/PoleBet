@@ -1,0 +1,10 @@
+$ for s in usuarios orquestador motor gateway pagos; do echo "--- $s"; kx $s sh -c 'ls /run/secrets/ 2>/dev/null | sed "s/^/privada: \/run\/secrets\//"; ls /etc/polebet/ 2>/dev/null | sed "s/^/publica: \/etc\/polebet\//"; true'; done
+--- usuarios
+privada: /run/secrets/identidad_llave_privada
+--- orquestador
+publica: /etc/polebet/identidad.pub
+--- motor
+publica: /etc/polebet/identidad.pub
+--- gateway
+--- pagos
+

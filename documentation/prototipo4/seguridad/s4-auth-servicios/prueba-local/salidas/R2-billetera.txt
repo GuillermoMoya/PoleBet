@@ -1,0 +1,5 @@
+$ curl -s -w '\nHTTP %{http_code}\n' --cacert $CA -b "$JAR_V" $BASE_URL/api/billetera
+{"saldo":20,"cop_por_token":1000}
+
+HTTP 200
+

@@ -1,0 +1,48 @@
+# 2026-12-14T01:36:50Z
+NAME                              READY   STATUS    RESTARTS      AGE     IP           NODE         NOMINATED NODE   READINESS GATES
+admin-75f759f576-79scz            1/1     Running   0             22m     10.42.0.9    k3s-prueba   <none>           <none>
+front-6588bb5c59-9k65s            1/1     Running   0             22m     10.42.0.10   k3s-prueba   <none>           <none>
+gateway-778c5cb85d-zcktk          1/1     Running   0             8m57s   10.42.0.35   k3s-prueba   <none>           <none>
+ingestor-6b4d6578b-hnrsz          1/1     Running   3 (21m ago)   22m     10.42.0.11   k3s-prueba   <none>           <none>
+mongo-0                           1/1     Running   0             22m     10.42.0.22   k3s-prueba   <none>           <none>
+motor-85568c5bd9-n8gqw            1/1     Running   0             5m22s   10.42.0.43   k3s-prueba   <none>           <none>
+orquestador-74b75cddf6-tcsn5      1/1     Running   0             5m24s   10.42.0.42   k3s-prueba   <none>           <none>
+pagos-7ffc84b68b-98tps            1/1     Running   0             3m49s   10.42.0.45   k3s-prueba   <none>           <none>
+pagos-7ffc84b68b-dntzn            1/1     Running   0             3m49s   10.42.0.46   k3s-prueba   <none>           <none>
+pagos-7ffc84b68b-gphk2            1/1     Running   0             3m49s   10.42.0.47   k3s-prueba   <none>           <none>
+pagos-consumer-6f946bcdc5-6fsrw   1/1     Running   0             22m     10.42.0.15   k3s-prueba   <none>           <none>
+postgres-pagos-0                  1/1     Running   0             22m     10.42.0.26   k3s-prueba   <none>           <none>
+postgres-usuarios-0               1/1     Running   0             22m     10.42.0.24   k3s-prueba   <none>           <none>
+rabbitmq-0                        1/1     Running   0             22m     10.42.0.23   k3s-prueba   <none>           <none>
+redis-0                           1/1     Running   0             22m     10.42.0.25   k3s-prueba   <none>           <none>
+usuarios-7f46dc4d66-wbjks         1/1     Running   0             22m     10.42.0.20   k3s-prueba   <none>           <none>
+
+DEPLOY           REPLICAS   IMAGEN
+admin            1          polebet2e/polebet-admin:p4
+front            1          polebet2e/polebet-front:p4
+gateway          1          polebet2e/polebet-gateway:p4
+ingestor         1          polebet2e/polebet-ingestor:p4
+motor            1          polebet2e/polebet-motor:p4
+orquestador      1          polebet2e/polebet-orquestador:p4
+pagos            3          polebet2e/polebet-pagos:p4
+pagos-consumer   1          polebet2e/polebet-pagos:p4
+usuarios         1          polebet2e/polebet-usuarios:p4
+
+NAME                       POD-SELECTOR            AGE
+admin                      app=admin               22m
+allow-dns                  <none>                  22m
+allow-egress-interno       <none>                  22m
+default-deny-egress        <none>                  22m
+default-deny-ingress       <none>                  22m
+front                      app=front               22m
+gateway                    app=gateway             22m
+ingestor-egress-internet   app=ingestor            22m
+mongo                      app=mongo               22m
+motor                      app=motor               22m
+orquestador                app=orquestador         22m
+pagos                      app=pagos               22m
+postgres-pagos             app=postgres-pagos      22m
+postgres-usuarios          app=postgres-usuarios   22m
+rabbitmq                   app=rabbitmq            22m
+redis                      app=redis               22m
+usuarios                   app=usuarios            22m

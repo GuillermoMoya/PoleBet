@@ -1,0 +1,9 @@
+$ kx pagos python -c "import os, http.client as h
+for v in ('TOKEN_DESDE_ORQUESTADOR', 'TOKEN_DESDE_MOTOR'):
+    try:
+        c = h.HTTPConnection('usuarios', 8001, timeout=5); c.request('GET', '/internal/users/$VICTIMA', headers={'X-Internal-Service-Token': os.environ[v]}); r = c.getresponse(); print(f'{v:<24}', r.status, r.read().decode())
+    except OSError as e:
+        print(f'{v:<24}', 'sin conexion:', repr(e))"
+TOKEN_DESDE_ORQUESTADOR  sin conexion: ConnectionRefusedError(111, 'Connection refused')
+TOKEN_DESDE_MOTOR        sin conexion: ConnectionRefusedError(111, 'Connection refused')
+

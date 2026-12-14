@@ -1,0 +1,38 @@
+$ k get deploy -o jsonpath='{range .items[*]}{.metadata.name}{"\n"}{"  envFrom:     "}{.spec.template.spec.containers[*].envFrom[*].secretRef.name}{"\n"}{"  Secrets:     "}{.spec.template.spec.volumes[*].secret.secretName}{"\n"}{"  ConfigMaps:  "}{.spec.template.spec.volumes[*].configMap.name}{"\n"}{end}'
+admin
+  envFrom:     admin-env
+  Secrets:     
+  ConfigMaps:  
+front
+  envFrom:     
+  Secrets:     
+  ConfigMaps:  
+gateway
+  envFrom:     
+  Secrets:     gateway-tls
+  ConfigMaps:  gateway-nginx
+ingestor
+  envFrom:     ingestor-env
+  Secrets:     
+  ConfigMaps:  
+motor
+  envFrom:     motor-env
+  Secrets:     
+  ConfigMaps:  identidad-publica
+orquestador
+  envFrom:     orquestador-env
+  Secrets:     
+  ConfigMaps:  identidad-publica
+pagos
+  envFrom:     pagos-env
+  Secrets:     
+  ConfigMaps:  
+pagos-consumer
+  envFrom:     pagos-consumer-env
+  Secrets:     
+  ConfigMaps:  
+usuarios
+  envFrom:     usuarios-env
+  Secrets:     identidad-privada
+  ConfigMaps:  
+
