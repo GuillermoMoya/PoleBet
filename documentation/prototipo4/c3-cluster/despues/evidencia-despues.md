@@ -41,9 +41,13 @@ Con carga de k6 corriendo y `kubectl get pods -o wide -w` en otra terminal, se
 detiene `k3s-agent` en un agente. A los ~40 s el nodo pasa a `NotReady`, sus pods
 salen de los Services, y a los 30 s de tolerancia se reprograman en los demás.
 
-**Terminal 1 — carga:**
+**Terminal 1 — carga** (desde la raíz del repo; `BASE_URL` es el Gateway por
+Tailscale):
 ```bash
-k6 run despues/k6-carga-c3.js   # o el script de carga del equipo
+BASE_URL=https://100.77.200.64 DURATION=180s \
+  k6 run --insecure-skip-tls-verify \
+  --summary-export=documentation/prototipo4/c3-cluster/despues/resultados-c3.json \
+  documentation/prototipo4/c3-cluster/despues/k6-carga-c3.js
 ```
 
 **Terminal 2 — observar reprogramación:**
@@ -92,18 +96,26 @@ pods nuevos en `Running` en otro nodo.
 
 ## 4. Impacto medido
 
-De la salida de k6 durante la caída: peticiones fallidas y duración de la
-interrupción.
+De la salida de k6 durante la caída: peticiones fallidas (`http_req_failed`,
+`peticiones_fallidas`) y duración de la interrupción (la ventana en la que k6
+reporta fallos). El resumen en pantalla al terminar k6 es la captura; el JSON
+(`resultados-c3.json`, generado por `--summary-export` en el Terminal 1) queda
+junto a esta evidencia.
 
 ```bash
-# Resumen de k6 (p95, errores). Guardar el JSON junto a esta evidencia.
-cat despues/resultados-c3.json | tail -40   # o la salida resumida de k6
+# El resumen ya sale en pantalla al terminar k6 (Terminal 1).
+# Para releerlo del JSON exportado:
+cat documentation/prototipo4/c3-cluster/despues/resultados-c3.json
 ```
 
 **Resultado esperado:** interrupción de segundos (no minutos, gracias a
 `tolerationSeconds: 30`) y un número acotado de peticiones fallidas.
 
-![Impacto medido en k6](img/04-impacto-k6.png)
+**Medido** (`resultados-c3.json`): 1801 peticiones a `/health` del Gateway a 10
+req/s, **0 fallidas** durante toda la prueba (incluida la caída del agente). El
+Gateway (en el servidor) siguió atendiendo con las réplicas de los nodos sanos
+mientras los pods del nodo caído se reprogramaban; la interrupción no llegó a
+afectar las peticiones. La reprogramación de los pods se ve en las secciones 1 a 3.
 
 ---
 
@@ -136,10 +148,3 @@ colocarle pods.
 **Limitación:** no se tumba el servidor (control plane + Gateway + bases +
 servicios de una réplica). Queda documentado como el punto único de falla
 principal del P4.
-
-## Qué cambia en las vistas
-
-- **C&C:** sin cambios de componentes.
-- **Despliegue:** nodos físicos (servidor y agentes k3s), Tailscale, namespace
-  `polebet`; los pods reemplazan a los contenedores; en el servidor el Gateway,
-  las bases y los servicios de una réplica; en los agentes, las réplicas.

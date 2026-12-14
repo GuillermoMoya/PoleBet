@@ -1,0 +1,8 @@
+NAME                          READY   STATUS    RESTARTS   AGE   IP           NODE               NOMINATED NODE   READINESS GATES
+orquestador-bf847c8bd-fdckl   2/2     Running   0          22m   10.42.3.10   kali               <none>           <none>
+orquestador-bf847c8bd-gtqck   2/2     Running   0          22m   10.42.1.14   fedora             <none>           <none>
+orquestador-bf847c8bd-xxf5z   2/2     Running   0          28m   10.42.2.6    cosqmint-desktop   <none>           <none>
+
+NAME                   TYPE        CLUSTER-IP     EXTERNAL-IP   PORT(S)    AGE   SELECTOR
+orquestador            ClusterIP   10.43.18.243   <none>        8081/TCP   76m   app=orquestador
+orquestador-headless   ClusterIP   None           <none>        8081/TCP   76m   app=orquestador

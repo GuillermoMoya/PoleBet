@@ -1,0 +1,15 @@
+-- antes de escalar
+Warning: v1 Endpoints is deprecated in v1.33+; use discovery.k8s.io/v1 EndpointSlice
+NAME          ENDPOINTS                                        AGE
+orquestador   10.42.1.14:8081,10.42.2.6:8081,10.42.3.10:8081   76m
+deployment.apps/orquestador scaled
+deployment "orquestador" successfully rolled out
+-- después de escalar
+Warning: v1 Endpoints is deprecated in v1.33+; use discovery.k8s.io/v1 EndpointSlice
+NAME          ENDPOINTS                                        AGE
+orquestador   10.42.1.14:8081,10.42.2.6:8081,10.42.3.10:8081   76m
+
+NAME                          READY   STATUS    RESTARTS   AGE   IP           NODE               NOMINATED NODE   READINESS GATES
+orquestador-bf847c8bd-fdckl   2/2     Running   0          22m   10.42.3.10   kali               <none>           <none>
+orquestador-bf847c8bd-gtqck   2/2     Running   0          22m   10.42.1.14   fedora             <none>           <none>
+orquestador-bf847c8bd-xxf5z   2/2     Running   0          29m   10.42.2.6    cosqmint-desktop   <none>           <none>

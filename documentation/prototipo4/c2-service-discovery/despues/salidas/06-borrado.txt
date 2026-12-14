@@ -1,0 +1,3 @@
+Se borra orquestador-bf847c8bd-fdckl
+pod "orquestador-bf847c8bd-fdckl" deleted from polebet namespace
+deployment "orquestador" successfully rolled out
