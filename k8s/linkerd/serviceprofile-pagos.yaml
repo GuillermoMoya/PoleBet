@@ -1,0 +1,61 @@
+# ServiceProfile de Pagos (D2). Solo sirve para que "linkerd viz routes" muestre
+# exito, RPS y p50/p95/p99 por ruta. No lleva isRetryable, retryBudget ni
+# timeouts: los reintentos se quedan en el codigo, junto al breaker del C4.
+#
+# Rutas que llaman el Orquestador y el Motor (services/orquestador/internal/*,
+# services/motor/internal/*/pagos.go). Los IDs van como [^/]+; la query string
+# no cuenta para el match. Lo que no cae en una ruta queda en [DEFAULT].
+apiVersion: linkerd.io/v1alpha2
+kind: ServiceProfile
+metadata:
+  name: pagos.polebet.svc.cluster.local
+  namespace: polebet
+spec:
+  routes:
+    # Billetera y compras (Orquestador)
+    - name: POST /internal/wallets
+      condition: {method: POST, pathRegex: /internal/wallets}
+    - name: GET /internal/wallets/{user_id}
+      condition: {method: GET, pathRegex: "/internal/wallets/[^/]+"}
+    - name: POST /internal/purchases
+      condition: {method: POST, pathRegex: /internal/purchases}
+    # Actividad del jugador (pagina del usuario, Orquestador)
+    - name: GET /internal/users/{user_id}/{seccion}
+      condition: {method: GET, pathRegex: "/internal/users/[^/]+/(event-entries|bets|ledger)"}
+    # Eventos (Orquestador y Motor)
+    - name: GET /internal/events
+      condition: {method: GET, pathRegex: /internal/events}
+    - name: POST /internal/events
+      condition: {method: POST, pathRegex: /internal/events}
+    - name: GET /internal/events/{id}
+      condition: {method: GET, pathRegex: "/internal/events/[^/]+"}
+    - name: GET /internal/events/{id}/pendientes
+      condition: {method: GET, pathRegex: "/internal/events/[^/]+/pendientes"}
+    - name: POST /internal/events/{id}/start
+      condition: {method: POST, pathRegex: "/internal/events/[^/]+/start"}
+    - name: POST /internal/events/{id}/close
+      condition: {method: POST, pathRegex: "/internal/events/[^/]+/close"}
+    - name: POST /internal/events/{id}/registrations
+      condition: {method: POST, pathRegex: "/internal/events/[^/]+/registrations"}
+    - name: GET /internal/events/{id}/registrations/{user_id}
+      condition: {method: GET, pathRegex: "/internal/events/[^/]+/registrations/[^/]+"}
+    # Mercados (Motor y Orquestador)
+    - name: GET /internal/markets
+      condition: {method: GET, pathRegex: /internal/markets}
+    - name: POST /internal/markets
+      condition: {method: POST, pathRegex: /internal/markets}
+    - name: GET /internal/markets/{id}
+      condition: {method: GET, pathRegex: "/internal/markets/[^/]+"}
+    - name: GET /internal/markets/{id}/bets
+      condition: {method: GET, pathRegex: "/internal/markets/[^/]+/bets"}
+    - name: POST /internal/markets/{id}/{accion}
+      condition: {method: POST, pathRegex: "/internal/markets/[^/]+/[^/]+"}
+    # Dinero de las apuestas (Motor)
+    - name: POST /internal/debit
+      condition: {method: POST, pathRegex: /internal/debit}
+    - name: POST /internal/settlements
+      condition: {method: POST, pathRegex: /internal/settlements}
+    - name: POST /internal/bets/torneo
+      condition: {method: POST, pathRegex: /internal/bets/torneo}
+    - name: POST /internal/bets/torneo/{id}/settlement
+      condition: {method: POST, pathRegex: "/internal/bets/torneo/[^/]+/settlement"}

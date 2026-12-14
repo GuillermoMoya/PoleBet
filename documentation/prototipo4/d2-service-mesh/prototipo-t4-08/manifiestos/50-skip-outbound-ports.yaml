@@ -1,0 +1,148 @@
+# Paso 8: un pod mallado que habla con Postgres y Redis SIN malla.
+# Con config.linkerd.io/skip-outbound-ports esos puertos no pasan por el proxy:
+# la conexion sale directa del contenedor a la base (como iran las bases y
+# RabbitMQ de PoleBet, que quedan fuera de la malla).
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: redis
+  namespace: d2-proto
+  labels:
+    app: redis
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: redis
+  template:
+    metadata:
+      labels:
+        app: redis
+    spec:
+      automountServiceAccountToken: false
+      containers:
+        - name: redis
+          image: redis:7.4-alpine
+          ports:
+            - containerPort: 6379
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: redis
+  namespace: d2-proto
+spec:
+  selector:
+    app: redis
+  ports:
+    - port: 6379
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: postgres
+  namespace: d2-proto
+  labels:
+    app: postgres
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: postgres
+  template:
+    metadata:
+      labels:
+        app: postgres
+    spec:
+      automountServiceAccountToken: false
+      containers:
+        - name: postgres
+          image: postgres:16-alpine
+          env:
+            # Solo para el prototipo: base efimera sin datos.
+            - name: POSTGRES_HOST_AUTH_METHOD
+              value: trust
+          ports:
+            - containerPort: 5432
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: postgres
+  namespace: d2-proto
+spec:
+  selector:
+    app: postgres
+  ports:
+    - port: 5432
+---
+# Cliente mallado con la anotacion que llevaran los Deployments de PoleBet.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: cliente-datos
+  namespace: d2-proto
+  labels:
+    app: cliente-datos
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: cliente-datos
+  template:
+    metadata:
+      labels:
+        app: cliente-datos
+      annotations:
+        linkerd.io/inject: enabled
+        config.linkerd.io/skip-outbound-ports: "5432,5672,6379,27017"
+    spec:
+      automountServiceAccountToken: false
+      containers:
+        - name: redis-cli
+          image: redis:7.4-alpine
+          command: ["sleep", "infinity"]
+        - name: psql
+          image: postgres:16-alpine
+          command: ["sleep", "infinity"]
+---
+# Ingress a las bases solo desde el cliente (estilo datos.yaml de Tomas).
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: redis
+  namespace: d2-proto
+spec:
+  podSelector:
+    matchLabels:
+      app: redis
+  policyTypes:
+    - Ingress
+  ingress:
+    - from:
+        - podSelector:
+            matchLabels:
+              app: cliente-datos
+      ports:
+        - protocol: TCP
+          port: 6379
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: postgres
+  namespace: d2-proto
+spec:
+  podSelector:
+    matchLabels:
+      app: postgres
+  policyTypes:
+    - Ingress
+  ingress:
+    - from:
+        - podSelector:
+            matchLabels:
+              app: cliente-datos
+      ports:
+        - protocol: TCP
+          port: 5432

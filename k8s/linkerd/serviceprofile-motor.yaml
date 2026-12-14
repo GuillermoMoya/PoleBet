@@ -1,0 +1,18 @@
+# ServiceProfile del Motor (D2): solo metricas por ruta, sin reintentos ni
+# timeouts. Rutas internas que llama el Orquestador. El WebSocket (/ws) y las
+# rutas publicas llegan desde el Gateway, que va sin sidecar.
+apiVersion: linkerd.io/v1alpha2
+kind: ServiceProfile
+metadata:
+  name: motor.polebet.svc.cluster.local
+  namespace: polebet
+spec:
+  routes:
+    - name: POST /internal/apuestas
+      condition: {method: POST, pathRegex: /internal/apuestas}
+    - name: GET /internal/dinamica-actual
+      condition: {method: GET, pathRegex: /internal/dinamica-actual}
+    - name: GET /internal/posiciones
+      condition: {method: GET, pathRegex: /internal/posiciones}
+    - name: GET /internal/torneos/{evento_id}/jugadores/{user_id}
+      condition: {method: GET, pathRegex: "/internal/torneos/[^/]+/jugadores/[^/]+"}

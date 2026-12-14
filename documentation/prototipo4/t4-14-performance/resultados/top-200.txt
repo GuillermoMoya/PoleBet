@@ -1,0 +1,16 @@
+admin-8f9d6b686-vrfzq             3m      51Mi    
+front-95788b88f-fghwq             1m      19Mi    
+gateway-86d6d9975d-2bnll          255m    23Mi    
+ingestor-558d59dcbc-rzqp4         1m      14Mi    
+mongo-0                           134m    142Mi   
+motor-66b54f8bbb-khmt4            297m    51Mi    
+orquestador-bf847c8bd-gwrhs       766m    59Mi    
+pagos-85899c7887-f648v            1229m   92Mi    
+pagos-85899c7887-qtph5            1058m   89Mi    
+pagos-85899c7887-wt678            1149m   85Mi    
+pagos-consumer-6f79f8b8f6-pxrvp   1m      55Mi    
+postgres-pagos-0                  723m    148Mi   
+postgres-usuarios-0               246m    51Mi    
+rabbitmq-0                        279m    151Mi   
+redis-0                           8m      7Mi     
+usuarios-75b966d59b-kj9rv         1476m   104Mi   

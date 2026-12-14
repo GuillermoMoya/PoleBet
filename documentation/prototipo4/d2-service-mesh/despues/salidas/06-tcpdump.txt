@@ -1,0 +1,500 @@
+tcpdump: WARNING: any: That device doesn't support promiscuous mode
+(Promiscuous mode not supported on the "any" device)
+tcpdump: verbose output suppressed, use -v[v]... for full protocol decode
+listening on any, link-type LINUX_SLL2 (Linux cooked v2), snapshot length 262144 bytes
+03:21:18.116294 lo    In  IP pagos.polebet.svc.cluster.local.8000 > orquestador-bf847c8bd-5jkwq.40430: Flags [S.], seq 115618302, ack 1879235227, win 65483, options [mss 65495,sackOK,TS val 2817250019 ecr 1233678946,nop,wscale 10], length 0
+E..<..@.@.E^
++..
+*...@....1.p..................
+....I.rb...
+
+03:21:18.116434 lo    In  IP pagos.polebet.svc.cluster.local.8000 > orquestador-bf847c8bd-5jkwq.40430: Flags [.], ack 455, win 64, options [nop,nop,TS val 2817250020 ecr 1233678947], length 0
+E..4Ry@.@...
++..
+*...@....1.p..a...@.......
+....I.rc
+03:21:18.259152 lo    In  IP pagos.polebet.svc.cluster.local.8000 > orquestador-bf847c8bd-5jkwq.40430: Flags [P.], seq 1:229, ack 455, win 64, options [nop,nop,TS val 2817250162 ecr 1233678947], length 228
+E...Rz@.@...
++..
+*...@....1.p..a...@.h.....
+...rI.rcHTTP/1.1 201 Created
+date: Mon, 14 Dec 2026 03:21:18 GMT
+server: uvicorn
+content-length: 98
+content-type: application/json
+
+{"compra_id":12803,"tokens_acreditados":1,"saldo":12695,"creada_en":"2026-12-14T03:21:18.181891Z"}
+03:21:18.275403 lo    In  IP pagos.polebet.svc.cluster.local.8000 > orquestador-bf847c8bd-5jkwq.40430: Flags [.], ack 739, win 64, options [nop,nop,TS val 2817250179 ecr 1233679106], length 0
+E..4R{@.@...
++..
+*...@....2.p..}...@.......
+....I.s.
+03:21:18.324117 lo    In  IP pagos.polebet.svc.cluster.local.8000 > orquestador-bf847c8bd-5jkwq.40430: Flags [P.], seq 229:466, ack 739, win 64, options [nop,nop,TS val 2817250227 ecr 1233679106], length 237
+E..!R|@.@...
++..
+*...@....2.p..}...@.q.....
+....I.s.HTTP/1.1 200 OK
+date: Mon, 14 Dec 2026 03:21:20 GMT
+server: uvicorn
+content-length: 87
+content-type: application/json
+cache-control: no-store
+
+{"user_id":"7ef7954d-353f-4a2e-95ed-b6f167b2706e","balance":12695,"cop_por_token":1000}
+03:21:18.468763 lo    In  IP pagos.polebet.svc.cluster.local.8000 > orquestador-bf847c8bd-5jkwq.40430: Flags [.], ack 1023, win 64, options [nop,nop,TS val 2817250372 ecr 1233679299], length 0
+E..4R}@.@...
++..
+*...@....3.p......@.......
+...DI.s.
+03:21:18.513019 lo    In  IP pagos.polebet.svc.cluster.local.8000 > orquestador-bf847c8bd-5jkwq.40430: Flags [P.], seq 466:703, ack 1023, win 64, options [nop,nop,TS val 2817250416 ecr 1233679299], length 237
+E..!R~@.@...
++..
+*...@....3.p......@.q.....
+...pI.s.HTTP/1.1 200 OK
+date: Mon, 14 Dec 2026 03:21:20 GMT
+server: uvicorn
+content-length: 87
+content-type: application/json
+cache-control: no-store
+
+{"user_id":"7ef7954d-353f-4a2e-95ed-b6f167b2706e","balance":12696,"cop_por_token":1000}
+03:21:18.658950 lo    In  IP pagos.polebet.svc.cluster.local.8000 > orquestador-bf847c8bd-5jkwq.40430: Flags [.], ack 1307, win 64, options [nop,nop,TS val 2817250562 ecr 1233679489], length 0
+E..4R.@.@...
++..
+*...@....4.p......@.......
+....I.t.
+03:21:18.901327 lo    In  IP pagos.polebet.svc.cluster.local.8000 > orquestador-bf847c8bd-5jkwq.40430: Flags [P.], seq 703:940, ack 1307, win 64, options [nop,nop,TS val 2817250804 ecr 1233679489], length 237
+E..!R.@.@...
++..
+*...@....4.p......@.q.....
+....I.t.HTTP/1.1 200 OK
+date: Mon, 14 Dec 2026 03:21:18 GMT
+server: uvicorn
+content-length: 87
+content-type: application/json
+cache-control: no-store
+
+{"user_id":"7ef7954d-353f-4a2e-95ed-b6f167b2706e","balance":12698,"cop_por_token":1000}
+03:21:18.940395 lo    In  IP pagos.polebet.svc.cluster.local.8000 > orquestador-bf847c8bd-5jkwq.40430: Flags [.], ack 1761, win 64, options [nop,nop,TS val 2817250844 ecr 1233679771], length 0
+E..4R.@.@...
++..
+*...@....5.p..{...@.......
+....I.u.
+03:21:19.040671 lo    In  IP pagos.polebet.svc.cluster.local.8000 > orquestador-bf847c8bd-5jkwq.40430: Flags [P.], seq 940:1168, ack 1761, win 64, options [nop,nop,TS val 2817250944 ecr 1233679771], length 228
+E...R.@.@...
++..
+*...@....5.p..{...@.h.....
+....I.u.HTTP/1.1 201 Created
+date: Mon, 14 Dec 2026 03:21:18 GMT
+server: uvicorn
+content-length: 98
+content-type: application/json
+
+{"compra_id":12807,"tokens_acreditados":1,"saldo":12699,"creada_en":"2026-12-14T03:21:18.957442Z"}
+03:21:19.106269 lo    In  IP pagos.polebet.svc.cluster.local.8000 > orquestador-bf847c8bd-5jkwq.40430: Flags [.], ack 2045, win 64, options [nop,nop,TS val 2817251009 ecr 1233679936], length 0
+E..4R.@.@...
++..
+*...@....6.p......@.......
+....I.v@
+03:21:19.150569 lo    In  IP pagos.polebet.svc.cluster.local.8000 > orquestador-bf847c8bd-5jkwq.40430: Flags [P.], seq 1168:1405, ack 2045, win 64, options [nop,nop,TS val 2817251054 ecr 1233679936], length 237
+E..!R.@.@...
++..
+*...@....6.p......@.q.....
+....I.v@HTTP/1.1 200 OK
+date: Mon, 14 Dec 2026 03:21:20 GMT
+server: uvicorn
+content-length: 87
+content-type: application/json
+cache-control: no-store
+
+{"user_id":"7ef7954d-353f-4a2e-95ed-b6f167b2706e","balance":12700,"cop_por_token":1000}
+03:21:19.301328 lo    In  IP pagos.polebet.svc.cluster.local.8000 > orquestador-bf847c8bd-5jkwq.40430: Flags [.], ack 2329, win 64, options [nop,nop,TS val 2817251204 ecr 1233680131], length 0
+E..4R.@.@...
++..
+*...@....7{p......@.......
+....I.w.
+03:21:19.341596 lo    In  IP pagos.polebet.svc.cluster.local.8000 > orquestador-bf847c8bd-5jkwq.40430: Flags [P.], seq 1405:1642, ack 2329, win 64, options [nop,nop,TS val 2817251245 ecr 1233680131], length 237
+E..!R.@.@...
++..
+*...@....7{p......@.q.....
+....I.w.HTTP/1.1 200 OK
+date: Mon, 14 Dec 2026 03:21:22 GMT
+server: uvicorn
+content-length: 87
+content-type: application/json
+cache-control: no-store
+
+{"user_id":"7ef7954d-353f-4a2e-95ed-b6f167b2706e","balance":12701,"cop_por_token":1000}
+03:21:19.420686 lo    In  IP pagos.polebet.svc.cluster.local.8000 > orquestador-bf847c8bd-5jkwq.40430: Flags [.], ack 2613, win 64, options [nop,nop,TS val 2817251324 ecr 1233680251], length 0
+E..4R.@.@...
++..
+*...@....8hp......@.......
+....I.w{
+03:21:19.461037 lo    In  IP pagos.polebet.svc.cluster.local.8000 > orquestador-bf847c8bd-5jkwq.40430: Flags [P.], seq 1642:1879, ack 2613, win 64, options [nop,nop,TS val 2817251364 ecr 1233680251], length 237
+E..!R.@.@...
++..
+*...@....8hp......@.q.....
+...$I.w{HTTP/1.1 200 OK
+date: Mon, 14 Dec 2026 03:21:22 GMT
+server: uvicorn
+content-length: 87
+content-type: application/json
+cache-control: no-store
+
+{"user_id":"7ef7954d-353f-4a2e-95ed-b6f167b2706e","balance":12703,"cop_por_token":1000}
+03:21:19.482119 lo    In  IP pagos.polebet.svc.cluster.local.8000 > orquestador-bf847c8bd-5jkwq.40430: Flags [.], ack 2897, win 64, options [nop,nop,TS val 2817251385 ecr 1233680312], length 0
+E..4R.@.@...
++..
+*...@....9Up......@.......
+...9I.w.
+03:21:19.529772 lo    In  IP pagos.polebet.svc.cluster.local.8000 > orquestador-bf847c8bd-5jkwq.40430: Flags [P.], seq 1879:2116, ack 2897, win 64, options [nop,nop,TS val 2817251433 ecr 1233680312], length 237
+E..!R.@.@...
++..
+*...@....9Up......@.q.....
+...iI.w.HTTP/1.1 200 OK
+date: Mon, 14 Dec 2026 03:21:22 GMT
+server: uvicorn
+content-length: 87
+content-type: application/json
+cache-control: no-store
+
+{"user_id":"7ef7954d-353f-4a2e-95ed-b6f167b2706e","balance":12703,"cop_por_token":1000}
+03:21:19.678587 lo    In  IP pagos.polebet.svc.cluster.local.8000 > orquestador-bf847c8bd-5jkwq.40430: Flags [.], ack 3181, win 64, options [nop,nop,TS val 2817251582 ecr 1233680509], length 0
+E..4R.@.@...
++..
+*...@....:Bp......@.......
+....I.x}
+03:21:19.730373 lo    In  IP pagos.polebet.svc.cluster.local.8000 > orquestador-bf847c8bd-5jkwq.40430: Flags [P.], seq 2116:2353, ack 3181, win 64, options [nop,nop,TS val 2817251633 ecr 1233680509], length 237
+E..!R.@.@...
++..
+*...@....:Bp......@.q.....
+...1I.x}HTTP/1.1 200 OK
+date: Mon, 14 Dec 2026 03:21:19 GMT
+server: uvicorn
+content-length: 87
+content-type: application/json
+cache-control: no-store
+
+{"user_id":"7ef7954d-353f-4a2e-95ed-b6f167b2706e","balance":12705,"cop_por_token":1000}
+03:21:19.768508 lo    In  IP pagos.polebet.svc.cluster.local.8000 > orquestador-bf847c8bd-5jkwq.40430: Flags [.], ack 3465, win 64, options [nop,nop,TS val 2817251672 ecr 1233680599], length 0
+E..4R.@.@...
++..
+*...@....;/p..#...@.......
+...XI.x.
+03:21:19.815564 lo    In  IP pagos.polebet.svc.cluster.local.8000 > orquestador-bf847c8bd-5jkwq.40430: Flags [P.], seq 2353:2590, ack 3465, win 64, options [nop,nop,TS val 2817251719 ecr 1233680599], length 237
+E..!R.@.@...
++..
+*...@....;/p..#...@.q.....
+....I.x.HTTP/1.1 200 OK
+date: Mon, 14 Dec 2026 03:21:22 GMT
+server: uvicorn
+content-length: 87
+content-type: application/json
+cache-control: no-store
+
+{"user_id":"7ef7954d-353f-4a2e-95ed-b6f167b2706e","balance":12705,"cop_por_token":1000}
+03:21:19.831115 lo    In  IP pagos.polebet.svc.cluster.local.8000 > orquestador-bf847c8bd-5jkwq.40430: Flags [.], ack 3919, win 64, options [nop,nop,TS val 2817251734 ecr 1233680661], length 0
+E..4R.@.@...
++..
+*...@....<.p......@.......
+....I.y.
+03:21:19.923707 lo    In  IP pagos.polebet.svc.cluster.local.8000 > orquestador-bf847c8bd-5jkwq.40430: Flags [P.], seq 2590:2818, ack 3919, win 64, options [nop,nop,TS val 2817251827 ecr 1233680661], length 228
+E...R.@.@...
++..
+*...@....<.p......@.h.....
+....I.y.HTTP/1.1 201 Created
+date: Mon, 14 Dec 2026 03:21:22 GMT
+server: uvicorn
+content-length: 98
+content-type: application/json
+
+{"compra_id":12815,"tokens_acreditados":1,"saldo":12707,"creada_en":"2026-12-14T03:21:19.847873Z"}
+03:21:20.094816 lo    In  IP pagos.polebet.svc.cluster.local.8000 > orquestador-bf847c8bd-5jkwq.40430: Flags [.], ack 4373, win 64, options [nop,nop,TS val 2817251998 ecr 1233680925], length 0
+E..4R.@.@...
++..
+*...@....=.p......@.......
+....I.z.
+03:21:20.195899 lo    In  IP pagos.polebet.svc.cluster.local.8000 > orquestador-bf847c8bd-5jkwq.40430: Flags [P.], seq 2818:3046, ack 4373, win 64, options [nop,nop,TS val 2817252099 ecr 1233680925], length 228
+E...R.@.@...
++..
+*...@....=.p......@.h.....
+....I.z.HTTP/1.1 201 Created
+date: Mon, 14 Dec 2026 03:21:20 GMT
+server: uvicorn
+content-length: 98
+content-type: application/json
+
+{"compra_id":12817,"tokens_acreditados":1,"saldo":12709,"creada_en":"2026-12-14T03:21:20.113029Z"}
+03:21:20.222539 lo    In  IP pagos.polebet.svc.cluster.local.8000 > orquestador-bf847c8bd-5jkwq.40430: Flags [.], ack 4827, win 64, options [nop,nop,TS val 2817252126 ecr 1233681053], length 0
+E..4R.@.@...
++..
+*...@....=.p..u...@.......
+....I.z.
+03:21:20.340707 lo    In  IP pagos.polebet.svc.cluster.local.8000 > orquestador-bf847c8bd-5jkwq.40430: Flags [P.], seq 3046:3274, ack 4827, win 64, options [nop,nop,TS val 2817252244 ecr 1233681053], length 228
+E...R.@.@...
++..
+*...@....=.p..u...@.h.....
+....I.z.HTTP/1.1 201 Created
+date: Mon, 14 Dec 2026 03:21:22 GMT
+server: uvicorn
+content-length: 98
+content-type: application/json
+
+{"compra_id":12818,"tokens_acreditados":1,"saldo":12710,"creada_en":"2026-12-14T03:21:20.245432Z"}
+03:21:20.427076 lo    In  IP pagos.polebet.svc.cluster.local.8000 > orquestador-bf847c8bd-5jkwq.40430: Flags [.], ack 5281, win 64, options [nop,nop,TS val 2817252330 ecr 1233681257], length 0
+E..4R.@.@...
++..
+*...@....>.p..;...@.......
+....I.{i
+03:21:20.525101 lo    In  IP pagos.polebet.svc.cluster.local.8000 > orquestador-bf847c8bd-5jkwq.40430: Flags [P.], seq 3274:3502, ack 5281, win 64, options [nop,nop,TS val 2817252428 ecr 1233681257], length 228
+E...R.@.@...
++..
+*...@....>.p..;...@.h.....
+...LI.{iHTTP/1.1 201 Created
+date: Mon, 14 Dec 2026 03:21:23 GMT
+server: uvicorn
+content-length: 98
+content-type: application/json
+
+{"compra_id":12820,"tokens_acreditados":1,"saldo":12712,"creada_en":"2026-12-14T03:21:20.444368Z"}
+03:21:20.550482 lo    In  IP pagos.polebet.svc.cluster.local.8000 > orquestador-bf847c8bd-5jkwq.40430: Flags [.], ack 5565, win 64, options [nop,nop,TS val 2817252454 ecr 1233681381], length 0
+E..4R.@.@...
++..
+*...@....?.p..W...@.......
+...fI.{.
+03:21:20.595373 lo    In  IP pagos.polebet.svc.cluster.local.8000 > orquestador-bf847c8bd-5jkwq.40430: Flags [P.], seq 3502:3652, ack 5565, win 64, options [nop,nop,TS val 2817252498 ecr 1233681381], length 150
+E...R.@.@..7
++..
+*...@....?.p..W...@.......
+....I.{.HTTP/1.1 200 OK
+date: Mon, 14 Dec 2026 03:21:20 GMT
+server: uvicorn
+content-length: 87
+content-type: application/json
+cache-control: no-store
+
+
+03:21:20.595715 lo    In  IP pagos.polebet.svc.cluster.local.8000 > orquestador-bf847c8bd-5jkwq.40430: Flags [P.], seq 3652:3739, ack 5565, win 64, options [nop,nop,TS val 2817252499 ecr 1233681381], length 87
+E...R.@.@..u
++..
+*...@....@Bp..W...@.......
+....I.{.{"user_id":"7ef7954d-353f-4a2e-95ed-b6f167b2706e","balance":12712,"cop_por_token":1000}
+03:21:20.613960 lo    In  IP pagos.polebet.svc.cluster.local.8000 > orquestador-bf847c8bd-5jkwq.40430: Flags [.], ack 6019, win 64, options [nop,nop,TS val 2817252517 ecr 1233681444], length 0
+E..4R.@.@...
++..
+*...@....@.p......@.......
+....I.|$
+03:21:20.720122 lo    In  IP pagos.polebet.svc.cluster.local.8000 > orquestador-bf847c8bd-5jkwq.40430: Flags [P.], seq 3739:3967, ack 6019, win 64, options [nop,nop,TS val 2817252623 ecr 1233681444], length 228
+E...R.@.@...
++..
+*...@....@.p......@.h.....
+....I.|$HTTP/1.1 201 Created
+date: Mon, 14 Dec 2026 03:21:20 GMT
+server: uvicorn
+content-length: 98
+content-type: application/json
+
+{"compra_id":12821,"tokens_acreditados":1,"saldo":12713,"creada_en":"2026-12-14T03:21:20.630089Z"}
+03:21:20.850647 lo    In  IP pagos.polebet.svc.cluster.local.8000 > orquestador-bf847c8bd-5jkwq.40430: Flags [.], ack 6474, win 64, options [nop,nop,TS val 2817252754 ecr 1233681681], length 0
+E..4R.@.@...
++..
+*...@....A}p......@.......
+....I.}.
+03:21:21.010324 lo    In  IP pagos.polebet.svc.cluster.local.8000 > orquestador-bf847c8bd-5jkwq.40430: Flags [P.], seq 3967:4195, ack 6474, win 64, options [nop,nop,TS val 2817252913 ecr 1233681681], length 228
+E...R.@.@...
++..
+*...@....A}p......@.h.....
+...1I.}.HTTP/1.1 201 Created
+date: Mon, 14 Dec 2026 03:21:20 GMT
+server: uvicorn
+content-length: 98
+content-type: application/json
+
+{"compra_id":12823,"tokens_acreditados":1,"saldo":12715,"creada_en":"2026-12-14T03:21:20.869010Z"}
+03:21:21.075238 lo    In  IP pagos.polebet.svc.cluster.local.8000 > orquestador-bf847c8bd-5jkwq.40430: Flags [.], ack 6929, win 64, options [nop,nop,TS val 2817252978 ecr 1233681905], length 0
+E..4R.@.@...
++..
+*...@....Bap......@.......
+...rI.}.
+03:21:21.210007 lo    In  IP pagos.polebet.svc.cluster.local.8000 > orquestador-bf847c8bd-5jkwq.40430: Flags [P.], seq 4195:4423, ack 6929, win 64, options [nop,nop,TS val 2817253113 ecr 1233681905], length 228
+E...R.@.@...
++..
+*...@....Bap......@.h.....
+....I.}.HTTP/1.1 201 Created
+date: Mon, 14 Dec 2026 03:21:23 GMT
+server: uvicorn
+content-length: 98
+content-type: application/json
+
+{"compra_id":12824,"tokens_acreditados":1,"saldo":12716,"creada_en":"2026-12-14T03:21:21.106146Z"}
+03:21:21.224062 lo    In  IP pagos.polebet.svc.cluster.local.8000 > orquestador-bf847c8bd-5jkwq.40430: Flags [.], ack 7213, win 64, options [nop,nop,TS val 2817253127 ecr 1233682054], length 0
+E..4R.@.@...
++..
+*...@....CEp......@.......
+....I.~.
+03:21:21.279266 lo    In  IP pagos.polebet.svc.cluster.local.8000 > orquestador-bf847c8bd-5jkwq.40430: Flags [P.], seq 4423:4660, ack 7213, win 64, options [nop,nop,TS val 2817253182 ecr 1233682054], length 237
+E..!R.@.@...
++..
+*...@....CEp......@.q.....
+...>I.~.HTTP/1.1 200 OK
+date: Mon, 14 Dec 2026 03:21:21 GMT
+server: uvicorn
+content-length: 87
+content-type: application/json
+cache-control: no-store
+
+{"user_id":"7ef7954d-353f-4a2e-95ed-b6f167b2706e","balance":12716,"cop_por_token":1000}
+03:21:21.365432 lo    In  IP pagos.polebet.svc.cluster.local.8000 > orquestador-bf847c8bd-5jkwq.40430: Flags [.], ack 7497, win 64, options [nop,nop,TS val 2817253269 ecr 1233682196], length 0
+E..4R.@.@...
++..
+*...@....D2p......@.......
+....I...
+03:21:21.410263 lo    In  IP pagos.polebet.svc.cluster.local.8000 > orquestador-bf847c8bd-5jkwq.40430: Flags [P.], seq 4660:4897, ack 7497, win 64, options [nop,nop,TS val 2817253313 ecr 1233682196], length 237
+E..!R.@.@...
++..
+*...@....D2p......@.q.....
+....I...HTTP/1.1 200 OK
+date: Mon, 14 Dec 2026 03:21:21 GMT
+server: uvicorn
+content-length: 87
+content-type: application/json
+cache-control: no-store
+
+{"user_id":"7ef7954d-353f-4a2e-95ed-b6f167b2706e","balance":12718,"cop_por_token":1000}
+03:21:21.512956 lo    In  IP pagos.polebet.svc.cluster.local.8000 > orquestador-bf847c8bd-5jkwq.40430: Flags [.], ack 7781, win 64, options [nop,nop,TS val 2817253416 ecr 1233682343], length 0
+E..4R.@.@...
++..
+*...@....E.p......@.......
+...(I...
+03:21:21.573603 lo    In  IP pagos.polebet.svc.cluster.local.8000 > orquestador-bf847c8bd-5jkwq.40430: Flags [P.], seq 4897:5134, ack 7781, win 64, options [nop,nop,TS val 2817253477 ecr 1233682343], length 237
+E..!R.@.@...
++..
+*...@....E.p......@.q.....
+...eI...HTTP/1.1 200 OK
+date: Mon, 14 Dec 2026 03:21:24 GMT
+server: uvicorn
+content-length: 87
+content-type: application/json
+cache-control: no-store
+
+{"user_id":"7ef7954d-353f-4a2e-95ed-b6f167b2706e","balance":12719,"cop_por_token":1000}
+03:21:21.585722 lo    In  IP pagos.polebet.svc.cluster.local.8000 > orquestador-bf847c8bd-5jkwq.40430: Flags [.], ack 8236, win 64, options [nop,nop,TS val 2817253489 ecr 1233682416], length 0
+E..4R.@.@...
++..
+*...@....F.p......@.......
+...qI...
+03:21:21.707553 lo    In  IP pagos.polebet.svc.cluster.local.8000 > orquestador-bf847c8bd-5jkwq.40430: Flags [P.], seq 5134:5362, ack 8236, win 64, options [nop,nop,TS val 2817253611 ecr 1233682416], length 228
+E...R.@.@...
++..
+*...@....F.p......@.h.....
+....I...HTTP/1.1 201 Created
+date: Mon, 14 Dec 2026 03:21:24 GMT
+server: uvicorn
+content-length: 98
+content-type: application/json
+
+{"compra_id":12828,"tokens_acreditados":1,"saldo":12720,"creada_en":"2026-12-14T03:21:21.612415Z"}
+03:21:21.721867 lo    In  IP pagos.polebet.svc.cluster.local.8000 > orquestador-bf847c8bd-5jkwq.40430: Flags [.], ack 8520, win 64, options [nop,nop,TS val 2817253625 ecr 1233682552], length 0
+E..4R.@.@...
++..
+*...@....F.p......@.......
+....I..x
+03:21:21.764899 lo    In  IP pagos.polebet.svc.cluster.local.8000 > orquestador-bf847c8bd-5jkwq.40430: Flags [P.], seq 5362:5599, ack 8520, win 64, options [nop,nop,TS val 2817253668 ecr 1233682552], length 237
+E..!R.@.@...
++..
+*...@....F.p......@.q.....
+...$I..xHTTP/1.1 200 OK
+date: Mon, 14 Dec 2026 03:21:21 GMT
+server: uvicorn
+content-length: 87
+content-type: application/json
+cache-control: no-store
+
+{"user_id":"7ef7954d-353f-4a2e-95ed-b6f167b2706e","balance":12720,"cop_por_token":1000}
+03:21:21.890327 lo    In  IP pagos.polebet.svc.cluster.local.8000 > orquestador-bf847c8bd-5jkwq.40430: Flags [.], ack 8975, win 64, options [nop,nop,TS val 2817253793 ecr 1233682720], length 0
+E..4R.@.@...
++..
+*...@....G.p......@.......
+....I.. 
+03:21:21.991881 lo    In  IP pagos.polebet.svc.cluster.local.8000 > orquestador-bf847c8bd-5jkwq.40430: Flags [P.], seq 5599:5827, ack 8975, win 64, options [nop,nop,TS val 2817253895 ecr 1233682720], length 228
+E...R.@.@...
++..
+*...@....G.p......@.h.....
+....I.. HTTP/1.1 201 Created
+date: Mon, 14 Dec 2026 03:21:21 GMT
+server: uvicorn
+content-length: 98
+content-type: application/json
+
+{"compra_id":12830,"tokens_acreditados":1,"saldo":12722,"creada_en":"2026-12-14T03:21:21.908178Z"}
+03:21:22.075796 lo    In  IP pagos.polebet.svc.cluster.local.8000 > orquestador-bf847c8bd-5jkwq.40430: Flags [.], ack 9259, win 64, options [nop,nop,TS val 2817253979 ecr 1233682906], length 0
+E..4R.@.@...
++..
+*...@....H.p......@.......
+...[I...
+03:21:22.123967 lo    In  IP pagos.polebet.svc.cluster.local.8000 > orquestador-bf847c8bd-5jkwq.40430: Flags [P.], seq 5827:6064, ack 9259, win 64, options [nop,nop,TS val 2817254027 ecr 1233682906], length 237
+E..!R.@.@...
++..
+*...@....H.p......@.q.....
+....I...HTTP/1.1 200 OK
+date: Mon, 14 Dec 2026 03:21:22 GMT
+server: uvicorn
+content-length: 87
+content-type: application/json
+cache-control: no-store
+
+{"user_id":"7ef7954d-353f-4a2e-95ed-b6f167b2706e","balance":12723,"cop_por_token":1000}
+60 packets captured
+03:21:22.277914 lo    In  IP pagos.polebet.svc.cluster.local.8000 > orquestador-bf847c8bd-5jkwq.40430: Flags [.], ack 9543, win 64, options [nop,nop,TS val 2817254181 ecr 1233683108], length 0
+134 packets received by filter
+E..4R.@.@...
+0 packets dropped by kernel
++..
+*...@....I.p......@.......
+...%I...
+03:21:22.336506 lo    In  IP pagos.polebet.svc.cluster.local.8000 > orquestador-bf847c8bd-5jkwq.40430: Flags [P.], seq 6064:6301, ack 9543, win 64, options [nop,nop,TS val 2817254240 ecr 1233683108], length 237
+E..!R.@.@...
++..
+*...@....I.p......@.q.....
+...`I...HTTP/1.1 200 OK
+date: Mon, 14 Dec 2026 03:21:22 GMT
+server: uvicorn
+content-length: 87
+content-type: application/json
+cache-control: no-store
+
+{"user_id":"7ef7954d-353f-4a2e-95ed-b6f167b2706e","balance":12724,"cop_por_token":1000}
+03:21:22.400895 lo    In  IP pagos.polebet.svc.cluster.local.8000 > orquestador-bf847c8bd-5jkwq.40430: Flags [.], ack 9827, win 64, options [nop,nop,TS val 2817254304 ecr 1233683231], length 0
+E..4R.@.@...
++..
+*...@....J.p......@.......
+....I...
+03:21:22.451883 lo    In  IP pagos.polebet.svc.cluster.local.8000 > orquestador-bf847c8bd-5jkwq.40430: Flags [P.], seq 6301:6538, ack 9827, win 64, options [nop,nop,TS val 2817254355 ecr 1233683231], length 237
+E..!R.@.@...
++..
+*...@....J.p......@.q.....
+....I...HTTP/1.1 200 OK
+date: Mon, 14 Dec 2026 03:21:22 GMT
+server: uvicorn
+content-length: 87
+content-type: application/json
+cache-control: no-store
+
+{"user_id":"7ef7954d-353f-4a2e-95ed-b6f167b2706e","balance":12726,"cop_por_token":1000}
+03:21:22.490178 lo    In  IP pagos.polebet.svc.cluster.local.8000 > orquestador-bf847c8bd-5jkwq.40430: Flags [.], ack 10111, win 64, options [nop,nop,TS val 2817254393 ecr 1233683320], length 0
+E..4R.@.@...
++..
+*...@....K.p......@.......
+....I..x
+03:21:22.540931 lo    In  IP pagos.polebet.svc.cluster.local.8000 > orquestador-bf847c8bd-5jkwq.40430: Flags [P.], seq 6538:6775, ack 10111, win 64, options [nop,nop,TS val 2817254444 ecr 1233683320], length 237
+E..!R.@.@...
++..
+*...@....K.p......@.q.....
+...,I..xHTTP/1.1 200 OK
+date: Mon, 14 Dec 2026 03:21:22 GMT
+server: uvicorn
+content-length: 87
+content-type: application/json
+cache-control: no-store
+
+{"user_id":"7ef7954d-353f-4a2e-95ed-b6f167b2706e","balance":12726,"cop_por_token":1000}

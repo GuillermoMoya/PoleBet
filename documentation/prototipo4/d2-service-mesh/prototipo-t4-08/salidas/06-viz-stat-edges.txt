@@ -1,0 +1,21 @@
+# linkerd viz stat deploy -n d2-proto
+NAME          MESHED   SUCCESS       RPS   LATENCY_P50   LATENCY_P95   LATENCY_P99   TCP_CONN
+orquestador      1/1   100.00%    0.4rps           1ms           2ms           2ms          1
+pagos            3/3   100.00%   51.5rps           1ms           1ms           1ms         12
+
+# linkerd viz stat pod -n d2-proto
+NAME                            STATUS   MESHED   SUCCESS       RPS   LATENCY_P50   LATENCY_P95   LATENCY_P99   TCP_CONN
+orquestador-796d6b5fc8-6fpfm   Running      1/1   100.00%    0.4rps           1ms           2ms           2ms          1
+pagos-6c445f9975-bv5jp         Running      1/1   100.00%   16.3rps           1ms           1ms           1ms          4
+pagos-6c445f9975-d6bt6         Running      1/1   100.00%   17.1rps           1ms           1ms           1ms          4
+pagos-6c445f9975-nlwhn         Running      1/1   100.00%   18.1rps           1ms           1ms           1ms          4
+
+# linkerd viz edges deploy -n d2-proto
+SRC           DST           SRC_NS        DST_NS     SECURED
+orquestador   pagos         d2-proto      d2-proto   √      
+prometheus    orquestador   linkerd-viz   d2-proto   √      
+prometheus    pagos         linkerd-viz   d2-proto   √      
+
+# linkerd viz stat deploy/pagos -n d2-proto --from deploy/orquestador  (salto orquestador -> pagos)
+NAME    MESHED   SUCCESS       RPS   LATENCY_P50   LATENCY_P95   LATENCY_P99   TCP_CONN
+pagos      3/3   100.00%   50.0rps           1ms           1ms           1ms          3

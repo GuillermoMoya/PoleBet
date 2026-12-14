@@ -1,0 +1,70 @@
+# tcpdump en el pod pagos-7f9889b74d-2v5gq (kubectl debug, nicolaka/netshoot, --profile=netadmin), SIN malla.
+# Peticion de prueba desde el cliente con un token FALSO: se ve en claro.
+# kubectl -n d2-proto debug pod/<pagos> --image=nicolaka/netshoot:v0.13 --target=whoami --profile=netadmin -- tcpdump -i eth0 -nn -A -s 0 'tcp port 8000 and not host 10.42.0.1'
+
+tcpdump: verbose output suppressed, use -v[v]... for full protocol decode
+listening on eth0, link-type EN10MB (Ethernet), snapshot length 262144 bytes
+03:06:59.060815 IP 10.42.0.19.49596 > 10.42.0.17.8000: Flags [S], seq 74739065, win 64860, options [mss 1410,sackOK,TS val 2515170306 ecr 0,nop,wscale 10], length 0
+E..<.}@.@.d.
+*..
+*.....@.tmy.......\...........
+..t........
+03:06:59.060835 IP 10.42.0.17.8000 > 10.42.0.19.49596: Flags [S.], seq 2248698358, ack 74739066, win 64308, options [mss 1410,sackOK,TS val 457355932 ecr 2515170306,nop,wscale 10], length 0
+E..<..@.@.&E
+*..
+*...@....i..tmz...4...........
+.B....t....
+03:06:59.060863 IP 10.42.0.19.49596 > 10.42.0.17.8000: Flags [.], ack 1, win 64, options [nop,nop,TS val 2515170306 ecr 457355932], length 0
+E..4.~@.@.d.
+*..
+*.....@.tmz..i....@.......
+..t..B..
+03:06:59.061005 IP 10.42.0.19.49596 > 10.42.0.17.8000: Flags [P.], seq 1:219, ack 1, win 64, options [nop,nop,TS val 2515170306 ecr 457355932], length 218
+E.....@.@.c.
+*..
+*.....@.tmz..i....@.x.....
+..t..B..POST /api HTTP/1.1
+Host: 10.42.0.17:8000
+Authorization: Bearer TOKEN-FALSO-DE-PRUEBA
+Content-Length: 30
+Content-Type: application/octet-stream
+User-Agent: fortio.org/fortio-1.69.5
+{"usuario":"demo","monto":100}
+03:06:59.061015 IP 10.42.0.17.8000 > 10.42.0.19.49596: Flags [.], ack 219, win 63, options [nop,nop,TS val 457355932 ecr 2515170306], length 0
+E..4..@.@..>
+*..
+*...@....i..tnT...?.......
+.B....t.
+03:06:59.061575 IP 10.42.0.17.8000 > 10.42.0.19.49596: Flags [P.], seq 1:471, ack 219, win 63, options [nop,nop,TS val 457355933 ecr 2515170306], length 470
+E..
+..@.@..g
+*..
+*...@....i..tnT...?.t.....
+.B....t.HTTP/1.1 200 OK
+Content-Type: application/json
+Date: Wed, 09 Dec 2026 03:06:59 GMT
+Content-Length: 361
+{"hostname":"pagos-7f9889b74d-2v5gq","ip":["127.0.0.1","::1","10.42.0.17","fe80::640c:49ff:fe2e:61f0"],"headers":{"Authorization":["Bearer TOKEN-FALSO-DE-PRUEBA"],"Content-Length":["30"],"Content-Type":["application/octet-stream"],"User-Agent":["fortio.org/fortio-1.69.5"]},"url":"/api","host":"10.42.0.17:8000","method":"POST","remoteAddr":"10.42.0.19:49596"}
+03:06:59.061620 IP 10.42.0.19.49596 > 10.42.0.17.8000: Flags [.], ack 471, win 67, options [nop,nop,TS val 2515170307 ecr 457355933], length 0
+E..4..@.@.d.
+*..
+*.....@.tnT..k....C.......
+..t..B..
+03:06:59.062525 IP 10.42.0.19.49596 > 10.42.0.17.8000: Flags [F.], seq 219, ack 471, win 67, options [nop,nop,TS val 2515170308 ecr 457355933], length 0
+E..4..@.@.d.
+*..
+*.....@.tnT..k....C.......
+10 packets captured
+10 packets received by filter
+..t..B..
+03:06:59.062575 IP 10.42.0.17.8000 > 10.42.0.19.49596: Flags [F.], seq 471, ack 220, win 63, options [nop,nop,TS val 457355934 ecr 2515170308], length 0
+0 packets dropped by kernel
+E..4..@.@..<
+*..
+*...@....k..tnU...?.......
+.B....t.
+03:06:59.062619 IP 10.42.0.19.49596 > 10.42.0.17.8000: Flags [.], ack 472, win 67, options [nop,nop,TS val 2515170308 ecr 457355934], length 0
+E..4..@.@.d.
+*..
+*.....@.tnU..k....C.......
+..t..B..

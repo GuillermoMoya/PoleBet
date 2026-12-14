@@ -1,0 +1,16 @@
+admin-8f9d6b686-vrfzq 2/2 0
+front-95788b88f-fghwq 1/1 0
+gateway-86d6d9975d-2bnll 1/1 0
+ingestor-558d59dcbc-rzqp4 1/1 3
+mongo-0 1/1 0
+motor-66b54f8bbb-khmt4 2/2 0
+orquestador-bf847c8bd-gwrhs 2/2 0
+pagos-85899c7887-f648v 2/2 0
+pagos-85899c7887-qtph5 2/2 0
+pagos-85899c7887-wt678 2/2 0
+pagos-consumer-6f79f8b8f6-pxrvp 1/1 0
+postgres-pagos-0 1/1 0
+postgres-usuarios-0 1/1 0
+rabbitmq-0 1/1 0
+redis-0 1/1 0
+usuarios-75b966d59b-kj9rv 2/2 0

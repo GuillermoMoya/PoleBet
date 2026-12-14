@@ -1,0 +1,30 @@
+     ✓ compra 201 o 429
+     ✓ billetera 200 o 429
+
+     checks.........................: 100.00% ✓ 248486      ✗ 0     
+     data_received..................: 85 MB   701 kB/s
+     data_sent......................: 102 MB  841 kB/s
+     http_req_blocked...............: avg=35.53µs min=3.28µs  med=7.05µs  p(90)=9.35µs  p(95)=10.54µs p(99)=22.97µs  max=100.65ms
+     http_req_connecting............: avg=12.43µs min=0s      med=0s      p(90)=0s      p(95)=0s      p(99)=0s       max=86.76ms 
+     http_req_duration..............: avg=14.34ms min=5.31ms  med=10.45ms p(90)=15.66ms p(95)=21.01ms p(99)=142.76ms max=574.43ms
+       { expected_response:true }...: avg=14.34ms min=5.31ms  med=10.45ms p(90)=15.66ms p(95)=21.01ms p(99)=142.76ms max=574.43ms
+     http_req_failed................: 0.00%   ✓ 0           ✗ 248488
+     http_req_receiving.............: avg=41.54µs min=15.22µs med=38.34µs p(90)=54.68µs p(95)=63.9µs  p(99)=90.16µs  max=957.18µs
+     http_req_sending...............: avg=16.46µs min=5.65µs  med=14.8µs  p(90)=22.83µs p(95)=27.51µs p(99)=43.23µs  max=751.56µs
+     http_req_tls_handshaking.......: avg=15.35µs min=0s      med=0s      p(90)=0s      p(95)=0s      p(99)=0s       max=83.43ms 
+     http_req_waiting...............: avg=14.28ms min=5.27ms  med=10.39ms p(90)=15.6ms  p(95)=20.95ms p(99)=142.67ms max=574.35ms
+     http_reqs......................: 248488  2059.983712/s
+     iteration_duration.............: avg=28.96ms min=12.75ms med=21.38ms p(90)=32.23ms p(95)=89.7ms  p(99)=181.5ms  max=677.92ms
+     iterations.....................: 124243  1029.983566/s
+     vus............................: 30      min=30        max=30  
+     vus_max........................: 30      min=30        max=30  
+{
+  "global": {
+    "p50": 10.4516655,
+    "p95": 21.017735199999994,
+    "p99": 142.76174114000014
+  },
+  "compra": null,
+  "billetera": null,
+  "fallidas": 0
+}

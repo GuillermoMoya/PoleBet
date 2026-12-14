@@ -1,0 +1,50 @@
+# "Pagos falso": 3 replicas de traefik/whoami en el puerto 8000 (el de Pagos).
+# Con --verbose cada peticion queda en el log del pod, asi se cuenta cuantas
+# atendio cada replica. Etiqueta app: pagos, igual que en el contrato.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: pagos
+  namespace: d2-proto
+  labels:
+    app: pagos
+spec:
+  replicas: 3
+  selector:
+    matchLabels:
+      app: pagos
+  template:
+    metadata:
+      labels:
+        app: pagos
+    spec:
+      # Igual que los Deployments de PoleBet: sin token automatico.
+      automountServiceAccountToken: false
+      containers:
+        - name: whoami
+          image: traefik/whoami:v1.10
+          args: ["--port", "8000", "--verbose"]
+          ports:
+            - name: http
+              containerPort: 8000
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: 8000
+          livenessProbe:
+            httpGet:
+              path: /health
+              port: 8000
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: pagos
+  namespace: d2-proto
+spec:
+  selector:
+    app: pagos
+  ports:
+    - name: http
+      port: 8000
+      targetPort: 8000

@@ -1,0 +1,55 @@
+# linkerd check --proxy -n d2-proto
+linkerd-data-plane
+------------------
+√ data plane namespace exists
+√ data plane proxies are ready
+√ data plane is up-to-date
+√ data plane and cli versions match
+√ data plane pod labels are configured correctly
+√ data plane service labels are configured correctly
+√ data plane service annotations are configured correctly
+I1208 22:17:40.599746   53497 warnings.go:107] "Warning: v1 Endpoints is deprecated in v1.33+; use discovery.k8s.io/v1 EndpointSlice"
+√ opaque ports are properly annotated
+
+linkerd-viz
+-----------
+√ linkerd-viz Namespace exists
+√ can initialize the client
+√ linkerd-viz ClusterRoles exist
+√ linkerd-viz ClusterRoleBindings exist
+√ tap API server has valid cert
+√ tap API server cert is valid for at least 60 days
+√ tap API service is running
+√ linkerd-viz pods are injected
+√ viz extension pods are running
+√ viz extension proxies are healthy
+√ viz extension proxies are up-to-date
+√ viz extension proxies and cli versions match
+√ prometheus is installed and configured correctly
+√ viz extension self-check
+
+linkerd-viz-data-plane
+----------------------
+√ data plane namespace exists
+√ prometheus is authorized to scrape data plane pods
+√ data plane proxy metrics are present in Prometheus
+
+Status check results are √
+
+# kubectl -n d2-proto get pods (con nativeSidecar el proxy cuenta en READY: 2/2, 3/3 en cliente-datos)
+NAME                             READY   STATUS        RESTARTS   AGE
+cliente-datos-67759ff8c5-bmg8k   3/3     Terminating   0          28s
+cliente-datos-6c47665c4d-dmvt6   3/3     Running       0          10s
+cliente-datos-6c47665c4d-kdldb   3/3     Terminating   0          76s
+orquestador-796d6b5fc8-6fpfm     2/2     Running       0          9m30s
+pagos-6c445f9975-bv5jp           2/2     Running       0          9m30s
+pagos-6c445f9975-d6bt6           2/2     Running       0          7m59s
+pagos-6c445f9975-nlwhn           2/2     Running       0          8m3s
+postgres-59b8c964b-2s4nk         1/1     Running       0          76s
+redis-5f95cdd48-q7qk7            1/1     Running       0          76s
+
+# automountServiceAccountToken del pod y volumen de identidad que agrega el injector (pagos)
+automountServiceAccountToken: false
+linkerd-identity-end-entity 
+linkerd-identity-token identity.l5d.io
+# sidecar nativo: initContainers = linkerd-init(restartPolicy=) linkerd-proxy(restartPolicy=Always) 

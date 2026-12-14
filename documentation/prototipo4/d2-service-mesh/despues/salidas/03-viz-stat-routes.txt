@@ -1,0 +1,56 @@
+NAME          MESHED   SUCCESS        RPS   LATENCY_P50   LATENCY_P95   LATENCY_P99   TCP_CONN
+admin            1/1   100.00%     0.6rps           1ms           2ms           2ms          2
+motor            1/1   100.00%     0.6rps           1ms          17ms          19ms          2
+orquestador      3/3   100.00%   152.5rps         125ms         390ms         676ms         56
+pagos            3/3   100.00%   151.5rps         109ms         380ms         753ms         52
+usuarios         1/1   100.00%   151.3rps           4ms          36ms         130ms          6
+
+ROUTE                                               SERVICE   SUCCESS       RPS   LATENCY_P50   LATENCY_P95   LATENCY_P99
+GET /internal/events                                  pagos         -         -             -             -             -
+GET /internal/events/{id}                             pagos         -         -             -             -             -
+GET /internal/events/{id}/pendientes                  pagos         -         -             -             -             -
+GET /internal/events/{id}/registrations/{user_id}     pagos         -         -             -             -             -
+GET /internal/markets                                 pagos         -         -             -             -             -
+GET /internal/markets/{id}                            pagos         -         -             -             -             -
+GET /internal/markets/{id}/bets                       pagos         -         -             -             -             -
+GET /internal/users/{user_id}/{seccion}               pagos         -         -             -             -             -
+GET /internal/wallets/{user_id}                       pagos   100.00%   75.4rps          61ms         184ms         270ms
+POST /internal/bets/torneo                            pagos         -         -             -             -             -
+POST /internal/bets/torneo/{id}/settlement            pagos         -         -             -             -             -
+POST /internal/debit                                  pagos         -         -             -             -             -
+POST /internal/events                                 pagos         -         -             -             -             -
+POST /internal/events/{id}/close                      pagos         -         -             -             -             -
+POST /internal/events/{id}/registrations              pagos         -         -             -             -             -
+POST /internal/events/{id}/start                      pagos         -         -             -             -             -
+POST /internal/markets                                pagos         -         -             -             -             -
+POST /internal/markets/{id}/{accion}                  pagos         -         -             -             -             -
+POST /internal/purchases                              pagos   100.00%   75.4rps         187ms         463ms         846ms
+POST /internal/settlements                            pagos         -         -             -             -             -
+POST /internal/wallets                                pagos         -         -             -             -             -
+[DEFAULT]                                             pagos         -         -             -             -             -
+
+
+ROUTE                                               SERVICE   SUCCESS      RPS   LATENCY_P50   LATENCY_P95   LATENCY_P99
+GET /internal/events                                  pagos         -        -             -             -             -
+GET /internal/events/{id}                             pagos         -        -             -             -             -
+GET /internal/events/{id}/pendientes                  pagos         -        -             -             -             -
+GET /internal/events/{id}/registrations/{user_id}     pagos         -        -             -             -             -
+GET /internal/markets                                 pagos   100.00%   0.2rps          50ms          95ms          99ms
+GET /internal/markets/{id}                            pagos         -        -             -             -             -
+GET /internal/markets/{id}/bets                       pagos         -        -             -             -             -
+GET /internal/users/{user_id}/{seccion}               pagos         -        -             -             -             -
+GET /internal/wallets/{user_id}                       pagos         -        -             -             -             -
+POST /internal/bets/torneo                            pagos         -        -             -             -             -
+POST /internal/bets/torneo/{id}/settlement            pagos         -        -             -             -             -
+POST /internal/debit                                  pagos         -        -             -             -             -
+POST /internal/events                                 pagos         -        -             -             -             -
+POST /internal/events/{id}/close                      pagos         -        -             -             -             -
+POST /internal/events/{id}/registrations              pagos         -        -             -             -             -
+POST /internal/events/{id}/start                      pagos         -        -             -             -             -
+POST /internal/markets                                pagos         -        -             -             -             -
+POST /internal/markets/{id}/{accion}                  pagos         -        -             -             -             -
+POST /internal/purchases                              pagos         -        -             -             -             -
+POST /internal/settlements                            pagos         -        -             -             -             -
+POST /internal/wallets                                pagos         -        -             -             -             -
+[DEFAULT]                                             pagos         -        -             -             -             -
+

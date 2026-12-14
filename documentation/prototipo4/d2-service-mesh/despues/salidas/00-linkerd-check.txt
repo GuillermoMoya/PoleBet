@@ -1,0 +1,240 @@
+kubernetes-api
+--------------
+√ can initialize the client
+√ can query the Kubernetes API
+
+kubernetes-version
+------------------
+√ is running the minimum Kubernetes API version
+
+gateway-api-crd
+---------------
+√ Gateway API CRDs are installed
+
+linkerd-existence
+-----------------
+√ 'linkerd-config' config map exists
+√ heartbeat ServiceAccount exist
+√ control plane replica sets are ready
+√ no unschedulable pods
+√ control plane pods are ready
+√ cluster networks contains all node podCIDRs
+√ cluster networks contains all pods
+√ cluster networks contains all services
+
+linkerd-config
+--------------
+√ control plane Namespace exists
+√ control plane ClusterRoles exist
+√ control plane ClusterRoleBindings exist
+√ control plane ServiceAccounts exist
+√ control plane CustomResourceDefinitions exist
+√ control plane MutatingWebhookConfigurations exist
+√ control plane ValidatingWebhookConfigurations exist
+√ proxy-init container runs as root user if docker container runtime is used
+
+linkerd-identity
+----------------
+√ certificate config is valid
+√ trust anchors are using supported crypto algorithm
+√ trust anchors are within their validity period
+√ trust anchors are valid for at least 60 days
+√ issuer cert is using supported crypto algorithm
+√ issuer cert is within its validity period
+√ issuer cert is valid for at least 60 days
+√ issuer cert is issued by the trust anchor
+
+linkerd-webhooks-and-apisvc-tls
+-------------------------------
+√ proxy-injector webhook has valid cert
+√ proxy-injector cert is valid for at least 60 days
+√ sp-validator webhook has valid cert
+√ sp-validator cert is valid for at least 60 days
+√ policy-validator webhook has valid cert
+√ policy-validator cert is valid for at least 60 days
+
+linkerd-version
+---------------
+√ can determine the latest version
+‼ cli is up-to-date
+    is running version 26.12.1 but the latest edge version is 26.12.3
+    see https://linkerd.io/2/checks/#l5d-version-cli for hints
+
+control-plane-version
+---------------------
+√ can retrieve the control plane version
+‼ control plane is up-to-date
+    is running version 26.12.1 but the latest edge version is 26.12.3
+    see https://linkerd.io/2/checks/#l5d-version-control for hints
+√ control plane and cli versions match
+
+linkerd-control-plane-proxy
+---------------------------
+√ control plane proxies are healthy
+‼ control plane proxies are up-to-date
+    some proxies are not running the current version:
+	* linkerd-destination-f89dff99c-8cc84 (edge-26.12.1)
+	* linkerd-identity-6cb76f86b-97j8q (edge-26.12.1)
+	* linkerd-proxy-injector-686586d64d-682qs (edge-26.12.1)
+    see https://linkerd.io/2/checks/#l5d-cp-proxy-version for hints
+√ control plane proxies and cli versions match
+
+linkerd-extension-checks
+------------------------
+√ namespace configuration for extensions
+
+linkerd-viz
+-----------
+√ linkerd-viz Namespace exists
+√ can initialize the client
+√ linkerd-viz ClusterRoles exist
+√ linkerd-viz ClusterRoleBindings exist
+√ tap API server has valid cert
+√ tap API server cert is valid for at least 60 days
+√ tap API service is running
+√ linkerd-viz pods are injected
+√ viz extension pods are running
+√ viz extension proxies are healthy
+‼ viz extension proxies are up-to-date
+    some proxies are not running the current version:
+	* metrics-api-6cc8b9644c-5tb56 (edge-26.12.1)
+	* prometheus-74768b6cc6-6kbnz (edge-26.12.1)
+	* tap-74cdff654d-xmph2 (edge-26.12.1)
+	* tap-injector-59d8fc8d68-h6jmp (edge-26.12.1)
+	* web-587fd6845f-92cf6 (edge-26.12.1)
+    see https://linkerd.io/2/checks/#l5d-viz-proxy-cp-version for hints
+√ viz extension proxies and cli versions match
+√ prometheus is installed and configured correctly
+√ viz extension self-check
+
+Status check results are √
+kubernetes-api
+--------------
+√ can initialize the client
+√ can query the Kubernetes API
+
+kubernetes-version
+------------------
+√ is running the minimum Kubernetes API version
+
+gateway-api-crd
+---------------
+√ Gateway API CRDs are installed
+
+linkerd-existence
+-----------------
+√ 'linkerd-config' config map exists
+√ heartbeat ServiceAccount exist
+√ control plane replica sets are ready
+√ no unschedulable pods
+√ control plane pods are ready
+√ cluster networks contains all node podCIDRs
+√ cluster networks contains all pods
+√ cluster networks contains all services
+
+linkerd-config
+--------------
+√ control plane Namespace exists
+√ control plane ClusterRoles exist
+√ control plane ClusterRoleBindings exist
+√ control plane ServiceAccounts exist
+√ control plane CustomResourceDefinitions exist
+√ control plane MutatingWebhookConfigurations exist
+√ control plane ValidatingWebhookConfigurations exist
+√ proxy-init container runs as root user if docker container runtime is used
+
+linkerd-identity
+----------------
+√ certificate config is valid
+√ trust anchors are using supported crypto algorithm
+√ trust anchors are within their validity period
+√ trust anchors are valid for at least 60 days
+√ issuer cert is using supported crypto algorithm
+√ issuer cert is within its validity period
+√ issuer cert is valid for at least 60 days
+√ issuer cert is issued by the trust anchor
+
+linkerd-webhooks-and-apisvc-tls
+-------------------------------
+√ proxy-injector webhook has valid cert
+√ proxy-injector cert is valid for at least 60 days
+√ sp-validator webhook has valid cert
+√ sp-validator cert is valid for at least 60 days
+√ policy-validator webhook has valid cert
+√ policy-validator cert is valid for at least 60 days
+
+linkerd-identity-data-plane
+---------------------------
+√ data plane proxies certificate match CA
+
+linkerd-version
+---------------
+√ can determine the latest version
+‼ cli is up-to-date
+    is running version 26.12.1 but the latest edge version is 26.12.3
+    see https://linkerd.io/2/checks/#l5d-version-cli for hints
+
+linkerd-control-plane-proxy
+---------------------------
+√ control plane proxies are healthy
+‼ control plane proxies are up-to-date
+    some proxies are not running the current version:
+	* linkerd-destination-f89dff99c-8cc84 (edge-26.12.1)
+	* linkerd-identity-6cb76f86b-97j8q (edge-26.12.1)
+	* linkerd-proxy-injector-686586d64d-682qs (edge-26.12.1)
+    see https://linkerd.io/2/checks/#l5d-cp-proxy-version for hints
+√ control plane proxies and cli versions match
+
+linkerd-data-plane
+------------------
+√ data plane namespace exists
+√ data plane proxies are ready
+‼ data plane is up-to-date
+    some proxies are not running the current version:
+	* admin-8f9d6b686-qtjp7 (edge-26.12.1)
+	* motor-66b54f8bbb-tmrz5 (edge-26.12.1)
+	* orquestador-bf847c8bd-fdckl (edge-26.12.1)
+	* orquestador-bf847c8bd-gtqck (edge-26.12.1)
+	* orquestador-bf847c8bd-xxf5z (edge-26.12.1)
+	* pagos-85899c7887-2mdqq (edge-26.12.1)
+	* pagos-85899c7887-85kx4 (edge-26.12.1)
+	* pagos-85899c7887-cx76r (edge-26.12.1)
+	* usuarios-75b966d59b-fzfjh (edge-26.12.1)
+    see https://linkerd.io/2/checks/#l5d-data-plane-version for hints
+√ data plane and cli versions match
+√ data plane pod labels are configured correctly
+√ data plane service labels are configured correctly
+√ data plane service annotations are configured correctly
+√ opaque ports are properly annotated
+
+linkerd-viz
+-----------
+√ linkerd-viz Namespace exists
+√ can initialize the client
+√ linkerd-viz ClusterRoles exist
+√ linkerd-viz ClusterRoleBindings exist
+√ tap API server has valid cert
+√ tap API server cert is valid for at least 60 days
+√ tap API service is running
+√ linkerd-viz pods are injected
+√ viz extension pods are running
+√ viz extension proxies are healthy
+‼ viz extension proxies are up-to-date
+    some proxies are not running the current version:
+	* metrics-api-6cc8b9644c-5tb56 (edge-26.12.1)
+	* prometheus-74768b6cc6-6kbnz (edge-26.12.1)
+	* tap-74cdff654d-xmph2 (edge-26.12.1)
+	* tap-injector-59d8fc8d68-h6jmp (edge-26.12.1)
+	* web-587fd6845f-92cf6 (edge-26.12.1)
+    see https://linkerd.io/2/checks/#l5d-viz-proxy-cp-version for hints
+√ viz extension proxies and cli versions match
+√ prometheus is installed and configured correctly
+√ viz extension self-check
+
+linkerd-viz-data-plane
+----------------------
+√ data plane namespace exists
+√ prometheus is authorized to scrape data plane pods
+√ data plane proxy metrics are present in Prometheus
+
+Status check results are √

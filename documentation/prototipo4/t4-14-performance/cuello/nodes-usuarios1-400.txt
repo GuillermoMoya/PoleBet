@@ -1,0 +1,4 @@
+cosqmint-desktop   1708m   42%   6974Mi    43%   
+fedora             3542m   22%   10274Mi   52%   
+jarvis             5824m   48%   6991Mi    45%   
+kali               2815m   35%   7048Mi    73%   

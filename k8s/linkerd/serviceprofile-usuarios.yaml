@@ -1,0 +1,17 @@
+# ServiceProfile de Usuarios (D2): solo metricas por ruta, sin reintentos ni
+# timeouts. Rutas que llaman el Orquestador (registro, pagina) y Admin (sesion).
+# El /internal/auth del Gateway no aparece en viz routes del lado cliente porque
+# el Gateway va sin sidecar.
+apiVersion: linkerd.io/v1alpha2
+kind: ServiceProfile
+metadata:
+  name: usuarios.polebet.svc.cluster.local
+  namespace: polebet
+spec:
+  routes:
+    - name: POST /internal/users
+      condition: {method: POST, pathRegex: /internal/users}
+    - name: GET /internal/users/{user_id}
+      condition: {method: GET, pathRegex: "/internal/users/[^/]+"}
+    - name: GET /internal/auth
+      condition: {method: GET, pathRegex: /internal/auth}

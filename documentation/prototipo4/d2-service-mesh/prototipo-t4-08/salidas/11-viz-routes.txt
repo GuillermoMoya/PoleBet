@@ -1,0 +1,9 @@
+# linkerd viz routes deploy/orquestador -n d2-proto --to svc/pagos   (con 60-serviceprofile-pagos.yaml)
+ROUTE       SERVICE   SUCCESS       RPS   LATENCY_P50   LATENCY_P95   LATENCY_P99
+GET /api      pagos   100.00%   31.4rps           1ms           1ms           1ms
+[DEFAULT]     pagos         -         -             -             -             -
+
+
+# Sin el ServiceProfile la salida era solo:
+ROUTE       SERVICE   SUCCESS   RPS   LATENCY_P50   LATENCY_P95   LATENCY_P99
+[DEFAULT]     pagos         -     -             -             -             -

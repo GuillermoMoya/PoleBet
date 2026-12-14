@@ -1,0 +1,14 @@
+# ServiceProfile minimo para que "linkerd viz routes" muestre metricas por ruta.
+# Sin el, routes solo muestra [DEFAULT] vacio. Sin isRetryable ni retryBudget:
+# no se configuran reintentos en Linkerd (se quedan en el codigo, C4).
+apiVersion: linkerd.io/v1alpha2
+kind: ServiceProfile
+metadata:
+  name: pagos.d2-proto.svc.cluster.local
+  namespace: d2-proto
+spec:
+  routes:
+    - name: GET /api
+      condition:
+        method: GET
+        pathRegex: /api

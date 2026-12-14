@@ -1,0 +1,5 @@
+# Namespace aislado para el prototipo T4-08 (no toca el namespace polebet).
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: d2-proto

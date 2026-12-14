@@ -1,0 +1,22 @@
+# Paso intermedio: solo 30-red-estilo-tomas.yaml + egress al plano de control (40-red-linkerd.yaml, regla 1).
+# kubectl -n d2-proto get pods  -> los pods mallados ya pasan a Ready (2/2) sin reglas para los probes del kubelet
+NAME                           READY   STATUS    RESTARTS   AGE
+orquestador-796d6b5fc8-6fpfm   2/2     Running   0          103s
+pagos-6c445f9975-bv5jp         2/2     Running   0          103s
+pagos-6c445f9975-d6bt6         2/2     Running   0          12s
+pagos-6c445f9975-nlwhn         2/2     Running   0          16s
+
+# fortio load -c 2 -qps 20 -t 10s http://pagos:8000/api (orquestador mallado -> pagos mallado)
+{"ts":1796785798.310831,"level":"err","r":57,"file":"http_client.go","line":1130,"msg":"Timeout error (incomplete/invalid response)","err":"read tcp 10.42.0.22:48900->10.43.124.185:8000: i/o timeout","size":0,"header_len":0,"dest":{"IP":"10.43.124.185","Port":8000,"Zone":""},"url":"http://pagos:8000/api","thread":1,"run":0}
+{"ts":1796785798.310934,"level":"err","r":56,"file":"http_client.go","line":1130,"msg":"Timeout error (incomplete/invalid response)","err":"read tcp 10.42.0.22:48904->10.43.124.185:8000: i/o timeout","size":0,"header_len":0,"dest":{"IP":"10.43.124.185","Port":8000,"Zone":""},"url":"http://pagos:8000/api","thread":0,"run":0}
+Aborting because of error -1 for http://pagos:8000/api (0 bytes)
+
+# linkerd-proxy del orquestador (extracto)
+[   109.378779s]  WARN ThreadId(01) outbound:proxy{addr=10.43.124.185:8000}:service{ns=d2-proto name=pagos port=8000}:endpoint{addr=10.42.0.21:8000}: linkerd_reconnect: Failed to connect error=connect timed out after 1s
+[   109.380953s]  WARN ThreadId(01) outbound:proxy{addr=10.43.124.185:8000}:service{ns=d2-proto name=pagos port=8000}:endpoint{addr=10.42.0.24:8000}: linkerd_reconnect: Failed to connect error=connect timed out after 1s
+[   111.225926s]  WARN ThreadId(01) outbound:proxy{addr=10.43.124.185:8000}:service{ns=d2-proto name=pagos port=8000}:endpoint{addr=10.42.0.21:8000}: linkerd_reconnect: Failed to connect error=connect timed out after 1s
+
+# Lectura: el proxy ya tiene identidad, pero entre pods mallados el proxy cliente no
+# conecta al 8000 sino al puerto de entrada del proxy del servidor (4143, con el
+# transport header). La politica 'pagos' solo abre el 8000, asi que el SYN al 4143 se
+# descarta y se ve como 'connect timed out' (el log muestra la direccion logica :8000).

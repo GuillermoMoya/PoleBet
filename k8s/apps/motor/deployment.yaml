@@ -27,6 +27,9 @@ spec:
     metadata:
       labels:
         app: motor
+      annotations:
+        linkerd.io/inject: enabled
+        config.linkerd.io/skip-outbound-ports: "5432,5672,6379,27017"
     spec:
       automountServiceAccountToken: false
       nodeSelector:

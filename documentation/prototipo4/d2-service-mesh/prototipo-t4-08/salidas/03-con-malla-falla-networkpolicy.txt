@@ -1,0 +1,29 @@
+# Con malla (linkerd.io/inject: enabled) y SOLO las NetworkPolicy estilo Tomas (30-red-estilo-tomas.yaml).
+# kubectl -n d2-proto get pods
+NAME                           READY   STATUS     RESTARTS   AGE
+orquestador-58c75f7b79-fl7pk   1/1     Running    0          4m35s
+orquestador-796d6b5fc8-6fpfm   0/2     Init:1/2   0          76s
+pagos-6c445f9975-bv5jp         0/2     Init:1/2   0          76s
+pagos-7f9889b74d-2v5gq         1/1     Running    0          6m47s
+pagos-7f9889b74d-5pwjj         1/1     Running    0          6m47s
+pagos-7f9889b74d-lsfkl         1/1     Running    0          6m47s
+
+# kubectl -n d2-proto describe pod pagos-6c445f9975-bv5jp (eventos)
+  Normal   Pulled     76s                 kubelet            spec.initContainers{linkerd-proxy}: Container image "cr.l5d.io/linkerd/proxy:edge-26.12.1" already present on machine and can be accessed by the pod
+  Normal   Created    76s                 kubelet            spec.initContainers{linkerd-proxy}: Container created
+  Normal   Started    76s                 kubelet            spec.initContainers{linkerd-proxy}: Container started
+  Warning  Unhealthy  51s (x25 over 75s)  kubelet            spec.initContainers{linkerd-proxy}: Startup probe failed: HTTP probe failed with statuscode: 503
+
+# kubectl -n d2-proto logs pagos-6c445f9975-bv5jp -c linkerd-proxy (extracto)
+[0.005362s] WARN ThreadId(02) identity:identity{server.addr=linkerd-identity-headless.linkerd.svc.cluster.local:8080}:controller{addr=linkerd-identity-headless.linkerd.svc.cluster.local:8080}:endpoint{addr=10.42.0.7:8080}: linkerd_reconnect: Failed to connect error=endpoint 10.42.0.7:8080: Connection refused (os error 111) error.sources=[Connection refused (os error 111)]
+[0.005366s] WARN ThreadId(01) policy:controller{addr=linkerd-policy.linkerd.svc.cluster.local:8090}:endpoint{addr=10.42.0.8:8090}: linkerd_reconnect: Failed to connect error=endpoint 10.42.0.8:8090: Connection refused (os error 111) error.sources=[Connection refused (os error 111)]
+[0.005411s] WARN ThreadId(01) dst:controller{addr=linkerd-dst-headless.linkerd.svc.cluster.local:8086}:endpoint{addr=10.42.0.8:8086}: linkerd_reconnect: Failed to connect error=endpoint 10.42.0.8:8086: Connection refused (os error 111) error.sources=[Connection refused (os error 111)]
+[3.005821s] WARN ThreadId(01) watch{port=8000}: linkerd_app_inbound::policy::api: Unexpected policy controller response; retrying with a backoff grpc.status=Deadline expired before operation could complete grpc.message="initial item not received within timeout"
+[3.005855s] WARN ThreadId(01) watch{port=4191}: linkerd_app_inbound::policy::api: Unexpected policy controller response; retrying with a backoff grpc.status=Deadline expired before operation could complete grpc.message="initial item not received within timeout"
+[15.005363s] WARN ThreadId(01) linkerd_app: Waiting for identity to be initialized...
+
+# Lectura: el proxy no llega al plano de control (identity 8080, destination 8086, policy 8090)
+# porque allow-egress-interno solo permite pods del mismo namespace. Sin identidad el
+# startup probe del proxy da 503, el pod no pasa de Init:1/2 y el rollout se queda
+# atascado: las replicas viejas (sin malla) siguen atendiendo. Con egress denegado,
+# kube-router responde con 'Connection refused' (rechazo inmediato), no con timeout.

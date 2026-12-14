@@ -1,0 +1,8 @@
+NAME                      STATUS   MESHED   SUCCESS       RPS   LATENCY_P50   LATENCY_P95   LATENCY_P99   TCP_CONN
+pagos-85899c7887-2mdqq   Running      1/1   100.00%   25.9rps         224ms         774ms         973ms         16
+pagos-85899c7887-85kx4   Running      1/1   100.00%   61.5rps          82ms         295ms         503ms         18
+pagos-85899c7887-cx76r   Running      1/1   100.00%   64.2rps          81ms         286ms         396ms         18
+
+pod/pagos-85899c7887-2mdqq 1473
+pod/pagos-85899c7887-85kx4 3640
+pod/pagos-85899c7887-cx76r 3694

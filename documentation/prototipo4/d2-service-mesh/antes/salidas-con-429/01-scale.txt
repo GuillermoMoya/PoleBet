@@ -1,0 +1,2 @@
+deployment.apps/pagos scaled
+deployment "pagos" successfully rolled out

@@ -1,0 +1,38 @@
+# tcpdump en el pod pagos-6c445f9975-bv5jp (10.42.0.21), CON malla. Misma peticion de prueba con token FALSO.
+# kubectl -n d2-proto debug pod/<pagos> --image=nicolaka/netshoot:v0.13 --target=whoami --profile=netadmin -- tcpdump -i eth0 -nn -A -s 0 '(tcp port 4143 or tcp port 8000) and not host 10.42.0.1'
+#
+# El cliente mallado (10.42.0.22) ya no le habla al 8000 sino al 4143 del proxy, y el contenido va cifrado (TLS).
+# grep -c 'TOKEN-FALSO|usuario' sobre la captura completa: 0
+# Abajo solo las cabeceras de los paquetes (la carga util es binario TLS ilegible).
+
+03:15:32.687444 IP 10.42.0.22.46984 > 10.42.0.21.4143: Flags [S], seq 3393004826, win 64860, options [mss 1410,sackOK,TS val 163244997 ecr 0,nop,wscale 10], length 0
+03:15:32.687468 IP 10.42.0.21.4143 > 10.42.0.22.46984: Flags [S.], seq 2388028668, ack 3393004827, win 64308, options [mss 1410,sackOK,TS val 1043926107 ecr 163244997,nop,wscale 10], length 0
+03:15:32.687500 IP 10.42.0.22.46984 > 10.42.0.21.4143: Flags [.], ack 1, win 64, options [nop,nop,TS val 163244998 ecr 1043926107], length 0
+03:15:32.687676 IP 10.42.0.22.46984 > 10.42.0.21.4143: Flags [P.], seq 1:1514, ack 1, win 64, options [nop,nop,TS val 163244998 ecr 1043926107], length 1513
+03:15:32.687687 IP 10.42.0.21.4143 > 10.42.0.22.46984: Flags [.], ack 1514, win 66, options [nop,nop,TS val 1043926107 ecr 163244998], length 0
+03:15:32.687976 IP 10.42.0.21.4143 > 10.42.0.22.46984: Flags [P.], seq 1:2377, ack 1514, win 66, options [nop,nop,TS val 1043926107 ecr 163244998], length 2376
+03:15:32.688022 IP 10.42.0.22.46984 > 10.42.0.21.4143: Flags [.], ack 2377, win 68, options [nop,nop,TS val 163244998 ecr 1043926107], length 0
+03:15:32.688370 IP 10.42.0.22.46984 > 10.42.0.21.4143: Flags [P.], seq 1514:2573, ack 2377, win 68, options [nop,nop,TS val 163244999 ecr 1043926107], length 1059
+03:15:32.688414 IP 10.42.0.22.46984 > 10.42.0.21.4143: Flags [P.], seq 2573:2629, ack 2377, win 68, options [nop,nop,TS val 163244999 ecr 1043926107], length 56
+03:15:32.688447 IP 10.42.0.22.46984 > 10.42.0.21.4143: Flags [P.], seq 2629:2675, ack 2377, win 68, options [nop,nop,TS val 163244999 ecr 1043926107], length 46
+03:15:32.688497 IP 10.42.0.22.46984 > 10.42.0.21.4143: Flags [P.], seq 2675:2737, ack 2377, win 68, options [nop,nop,TS val 163244999 ecr 1043926107], length 62
+03:15:32.688586 IP 10.42.0.22.46984 > 10.42.0.21.4143: Flags [P.], seq 2737:2889, ack 2377, win 68, options [nop,nop,TS val 163244999 ecr 1043926107], length 152
+03:15:32.688620 IP 10.42.0.22.46984 > 10.42.0.21.4143: Flags [P.], seq 2889:2950, ack 2377, win 68, options [nop,nop,TS val 163244999 ecr 1043926107], length 61
+03:15:32.688626 IP 10.42.0.21.4143 > 10.42.0.22.46984: Flags [.], ack 2950, win 72, options [nop,nop,TS val 1043926108 ecr 163244999], length 0
+03:15:32.688679 IP 10.42.0.21.4143 > 10.42.0.22.46984: Flags [P.], seq 2377:2561, ack 2950, win 72, options [nop,nop,TS val 1043926108 ecr 163244999], length 184
+03:15:32.688830 IP 10.42.0.21.4143 > 10.42.0.22.46984: Flags [P.], seq 2561:2610, ack 2950, win 72, options [nop,nop,TS val 1043926108 ecr 163244999], length 49
+03:15:32.688876 IP 10.42.0.22.46984 > 10.42.0.21.4143: Flags [.], ack 2610, win 71, options [nop,nop,TS val 163244999 ecr 1043926108], length 0
+03:15:32.688901 IP 10.42.0.21.4143 > 10.42.0.22.46984: Flags [P.], seq 2610:2654, ack 2950, win 72, options [nop,nop,TS val 1043926108 ecr 163244999], length 44
+03:15:32.688904 IP 10.42.0.22.46984 > 10.42.0.21.4143: Flags [P.], seq 2950:2981, ack 2610, win 71, options [nop,nop,TS val 163244999 ecr 1043926108], length 31
+03:15:32.689927 IP 10.42.0.21.4143 > 10.42.0.22.46984: Flags [P.], seq 2654:3202, ack 2981, win 72, options [nop,nop,TS val 1043926109 ecr 163244999], length 548
+03:15:32.689972 IP 10.42.0.22.46984 > 10.42.0.21.4143: Flags [.], ack 3202, win 73, options [nop,nop,TS val 163245000 ecr 1043926108], length 0
+03:15:37.692796 IP 10.42.0.22.46984 > 10.42.0.21.4143: Flags [P.], seq 2981:3020, ack 3202, win 73, options [nop,nop,TS val 163250003 ecr 1043926108], length 39
+03:15:37.692862 IP 10.42.0.22.46984 > 10.42.0.21.4143: Flags [P.], seq 3020:3044, ack 3202, win 73, options [nop,nop,TS val 163250003 ecr 1043926108], length 24
+03:15:37.692895 IP 10.42.0.21.4143 > 10.42.0.22.46984: Flags [P.], seq 3202:3241, ack 3044, win 72, options [nop,nop,TS val 1043931112 ecr 163250003], length 39
+03:15:37.692898 IP 10.42.0.22.46984 > 10.42.0.21.4143: Flags [F.], seq 3044, ack 3202, win 73, options [nop,nop,TS val 163250003 ecr 1043926108], length 0
+03:15:37.692944 IP 10.42.0.22.46984 > 10.42.0.21.4143: Flags [R.], seq 3045, ack 3241, win 73, options [nop,nop,TS val 163250003 ecr 1043931112], length 0
+03:15:37.692944 IP 10.42.0.21.4143 > 10.42.0.22.46984: Flags [P.], seq 3241:3265, ack 3045, win 72, options [nop,nop,TS val 1043931112 ecr 163250003], length 24
+03:15:37.692976 IP 10.42.0.22.46984 > 10.42.0.21.4143: Flags [R], seq 3393007871, win 0, length 0
+28 packets captured
+28 packets received by filter
+0 packets dropped by kernel

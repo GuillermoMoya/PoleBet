@@ -1,0 +1,22 @@
+# Verificacion de los puertos 4190 (tap) y 4191 (metricas) con 30 + 40 aplicados.
+
+## linkerd viz tap SIN regla para 4190
+$ linkerd viz tap deploy/pagos -n d2-proto --max-rps 5
+(sin salida en 12 s: el tap API de linkerd-viz no llega al 4190 del proxy)
+
+## linkerd viz tap CON una regla temporal (ingress desde linkerd-viz en 4190)
+req id=0:0 proxy=in  src=10.42.0.22:45972 dst=10.42.0.23:8000 tls=true :method=GET :authority=pagos:8000 :path=/api
+rsp id=0:0 proxy=in  src=10.42.0.22:45972 dst=10.42.0.23:8000 tls=true :status=200 latency=591µs
+-> tap necesita 4190. Como el D2 no usa tap, la regla temporal se borro y 4190 NO se abre.
+
+## 4191: Prometheus de linkerd-viz (consulta up{namespace="d2-proto"})
+con la regla linkerd-viz-metrics:                       up = 1 en los 4 pods
+sin la regla y con Prometheus recien reiniciado:        up = 0 en los 4 pods
+regla restaurada:                                       up = 1 en los 4 pods
+-> 4191 desde linkerd-viz es necesario para viz stat / edges.
+Ojo: al borrar la regla sin reiniciar Prometheus seguia en up = 1. kube-router no corta
+las conexiones ya establecidas (conntrack); una politica nueva solo afecta conexiones nuevas.
+
+## Probes del kubelet
+Con 30 + regla 1 de 40 (sin 4143 ni 4191) los pods mallados ya quedan 2/2 Ready: los
+probes vienen del nodo (10.42.0.1) y kube-router los deja pasar. No hace falta regla.

@@ -1,0 +1,78 @@
+# NetworkPolicy extra para Linkerd. Se SUMAN a 30-red-estilo-tomas.yaml, que no
+# se toca. Los pods mallados se eligen con la etiqueta que les pone el
+# proxy-injector (linkerd.io/control-plane-ns: linkerd), asi la regla sigue sola
+# a la anotacion linkerd.io/inject y no hay que listar apps.
+#
+# 1) Egress de los pods mallados al plano de control (namespace linkerd):
+#    8080 identity (certificado mTLS), 8086 destination (endpoints y perfiles),
+#    8090 policy (politicas de entrada). Sin esto el proxy no arranca.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: linkerd-egress-control-plane
+  namespace: d2-proto
+spec:
+  podSelector:
+    matchLabels:
+      linkerd.io/control-plane-ns: linkerd
+  policyTypes:
+    - Egress
+  egress:
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: linkerd
+      ports:
+        - protocol: TCP
+          port: 8080
+        - protocol: TCP
+          port: 8086
+        - protocol: TCP
+          port: 8090
+---
+# 2) Ingress al proxy del servidor mallado en 4143, desde los MISMOS origenes
+#    que ya tienen permitido el puerto de la app (en 30-red-estilo-tomas.yaml:
+#    pagos <- orquestador). Entre pods mallados el proxy cliente conecta al 4143
+#    del destino, no al 8000.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: linkerd-pagos-inbound
+  namespace: d2-proto
+spec:
+  podSelector:
+    matchLabels:
+      app: pagos
+  policyTypes:
+    - Ingress
+  ingress:
+    - from:
+        - podSelector:
+            matchLabels:
+              app: orquestador
+      ports:
+        - protocol: TCP
+          port: 4143
+---
+# 3) Ingress desde linkerd-viz al puerto admin del proxy (4191): Prometheus de
+#    Viz lee ahi las metricas que muestran viz stat, routes y edges.
+#    El 4190 (tap) no se abre: no se usa linkerd viz tap.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: linkerd-viz-metrics
+  namespace: d2-proto
+spec:
+  podSelector:
+    matchLabels:
+      linkerd.io/control-plane-ns: linkerd
+  policyTypes:
+    - Ingress
+  ingress:
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: linkerd-viz
+      ports:
+        - protocol: TCP
+          port: 4191

@@ -1,0 +1,133 @@
+# NetworkPolicy para la malla de Linkerd (D2, T4-08).
+#
+# Archivo NUEVO que se SUMA a 00-default-deny.yaml, apps.yaml, datos.yaml y
+# egress.yaml (de Tomas): las NetworkPolicy se combinan, asi que no se edita
+# ninguna. Puertos verificados en el prototipo
+# documentation/prototipo4/d2-service-mesh/prototipo-t4-08/.
+#
+# Los pods mallados se eligen con la etiqueta que les pone el proxy-injector de
+# Linkerd (linkerd.io/control-plane-ns: linkerd). Asi las reglas siguen solas a
+# la anotacion linkerd.io/inject de cada Deployment: un pod sin sidecar
+# (gateway, front, ingestor, pagos-consumer, bases, RabbitMQ) no gana nada.
+#
+# El 4190 (tap) no se abre: el D2 no usa linkerd viz tap.
+
+# 1) Egress de los pods mallados al plano de control (namespace linkerd).
+#    8080 identity (certificado mTLS), 8086 destination, 8090 policy.
+#    Sin esto el proxy no arranca y el pod se queda en Init.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: linkerd-egress-control-plane
+  namespace: polebet
+spec:
+  podSelector:
+    matchLabels:
+      linkerd.io/control-plane-ns: linkerd
+  policyTypes:
+    - Egress
+  egress:
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: linkerd
+      ports:
+        - protocol: TCP
+          port: 8080
+        - protocol: TCP
+          port: 8086
+        - protocol: TCP
+          port: 8090
+---
+# 2) Ingress al proxy de entrada (4143) de los servidores mallados. Entre pods
+#    mallados el proxy cliente conecta al 4143 del destino, no al puerto de la
+#    app. Los origenes son los mismos de apps.yaml, sin el Gateway: el Gateway va
+#    sin sidecar y llega al puerto normal, que apps.yaml ya permite.
+#    Orquestador, admin y front solo reciben del Gateway: no necesitan 4143.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: linkerd-usuarios-inbound
+  namespace: polebet
+spec:
+  podSelector:
+    matchLabels:
+      app: usuarios
+  policyTypes:
+    - Ingress
+  ingress:
+    - from:
+        - podSelector:
+            matchLabels:
+              app: orquestador
+        - podSelector:
+            matchLabels:
+              app: admin
+      ports:
+        - protocol: TCP
+          port: 4143
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: linkerd-motor-inbound
+  namespace: polebet
+spec:
+  podSelector:
+    matchLabels:
+      app: motor
+  policyTypes:
+    - Ingress
+  ingress:
+    - from:
+        - podSelector:
+            matchLabels:
+              app: orquestador
+      ports:
+        - protocol: TCP
+          port: 4143
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: linkerd-pagos-inbound
+  namespace: polebet
+spec:
+  podSelector:
+    matchLabels:
+      app: pagos
+  policyTypes:
+    - Ingress
+  ingress:
+    - from:
+        - podSelector:
+            matchLabels:
+              app: orquestador
+        - podSelector:
+            matchLabels:
+              app: motor
+      ports:
+        - protocol: TCP
+          port: 4143
+---
+# 3) Ingress desde linkerd-viz al puerto admin del proxy (4191): Prometheus de
+#    Viz lee ahi las metricas de viz stat, routes y edges.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: linkerd-viz-metrics
+  namespace: polebet
+spec:
+  podSelector:
+    matchLabels:
+      linkerd.io/control-plane-ns: linkerd
+  policyTypes:
+    - Ingress
+  ingress:
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: linkerd-viz
+      ports:
+        - protocol: TCP
+          port: 4191

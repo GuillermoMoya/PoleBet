@@ -1,0 +1,8 @@
+SRC           DST           SRC_NS        DST_NS    SECURED
+prometheus    admin         linkerd-viz   polebet   √      
+prometheus    motor         linkerd-viz   polebet   √      
+prometheus    orquestador   linkerd-viz   polebet   √      
+prometheus    pagos         linkerd-viz   polebet   √      
+prometheus    usuarios      linkerd-viz   polebet   √      
+motor         pagos         polebet       polebet   √      
+orquestador   pagos         polebet       polebet   √      

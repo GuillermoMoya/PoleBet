@@ -1,0 +1,23 @@
+# A) Cliente mallado CON config.linkerd.io/skip-outbound-ports: "5432,5672,6379,27017"
+NAME                             READY   STATUS    RESTARTS   AGE
+cliente-datos-6c47665c4d-kdldb   3/3     Running   0          31s
+PONG
+postgres ok: PostgreSQL 16.16 on x86_64-pc-linux-musl, compi
+# metricas del proxy del cliente: conexiones TCP salientes por puerto destino
+
+# linkerd-init de este pod: "--outbound-ports-to-ignore","5432,5672,6379,27017"
+# Metricas tcp_open_total salientes del proxy hacia 5432/6379 (sin contar el plano de control): []
+# -> vacio: las conexiones a Redis y Postgres no pasaron por el proxy, salieron directas.
+
+# B) Comparacion: el mismo cliente SIN la anotacion skip-outbound-ports
+PONG
+postgres ok
+# linkerd-init: "--outbound-ports-to-ignore","4567,4568"
+# tcp_open_total salientes del proxy (sin plano de control):
+target_addr="10.42.0.27:6379" tls="no_identity" abiertas=1
+target_addr="10.43.139.164:5432" tls="no_identity" abiertas=1
+target_addr="10.43.193.11:6379" tls="no_identity" abiertas=1
+target_addr="10.42.0.26:5432" tls="no_identity" abiertas=1
+# -> funciona igual (5432 y 6379 estan en opaquePorts por defecto), pero la conexion pasa por el proxy como TCP opaco y sin mTLS
+#    (las bases no tienen sidecar). Con skip-outbound-ports se evita ese salto extra y no depende de la lista opaquePorts:
+#    5672 (RabbitMQ) y 27017 (Mongo) NO estan en esa lista, asi que el proxy intentaria detectar el protocolo.

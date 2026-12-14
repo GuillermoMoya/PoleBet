@@ -1,0 +1,16 @@
+# fortio load -c 2 -qps 50 -t 60s http://pagos:8000/api  (2026-12-09T03:10:33Z)
+Aggregated Function Time : count 3000 avg 0.0017503029 +/- 0.0002376 min 0.001100007 max 0.00361396 sum 5.25090861
+# target 50% 0.0016215
+# target 75% 0.00188241
+# target 90% 0.00227317
+# target 99% 0.00293171
+# target 99.9% 0.00299756
+Sockets used: 2 (for perfect keepalive, would be 2)
+Code 200 : 3000 (100.0 %)
+All done 3000 calls (plus 2 warmup) 1.750 ms avg, 50.0 qps
+
+# Peticiones GET /api atendidas por cada replica (kubectl logs --since-time)
+pagos-6c445f9975-bv5jp          971   32.3 %
+pagos-6c445f9975-d6bt6          989   32.9 %
+pagos-6c445f9975-nlwhn         1042   34.7 %
+total                        3002

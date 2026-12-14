@@ -33,6 +33,9 @@ spec:
     metadata:
       labels:
         app: pagos
+      annotations:
+        linkerd.io/inject: enabled
+        config.linkerd.io/skip-outbound-ports: "5432,5672,6379,27017"
     spec:
       automountServiceAccountToken: false
       # Reparte las réplicas entre nodos distintos (Laboratorio 8, sección 6.1).
