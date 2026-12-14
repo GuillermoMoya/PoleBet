@@ -1,0 +1,10 @@
+NAME                              READY   STATUS        RESTARTS        AGE    IP           NODE               NOMINATED NODE   READINESS GATES
+gateway-74965c454f-xqkz7          1/1     Running       0               46m    10.42.0.41   jarvis             <none>           <none>
+pagos-7b8ff5b9d5-c5vd8            1/1     Running       0               4s     10.42.2.13   cosqmint-desktop   <none>           <none>
+pagos-7b8ff5b9d5-jcxmz            1/1     Running       0               15s    10.42.3.18   kali               <none>           <none>
+pagos-7b8ff5b9d5-s8qzt            1/1     Running       0               8s     10.42.0.46   jarvis             <none>           <none>
+pagos-85899c7887-jlhsf            2/2     Terminating   2 (3m24s ago)   8m5s   10.42.0.43   jarvis             <none>           <none>
+pagos-85899c7887-qtph5            2/2     Terminating   0               62m    10.42.1.18   fedora             <none>           <none>
+pagos-85899c7887-wt678            2/2     Terminating   0               63m    10.42.2.9    cosqmint-desktop   <none>           <none>
+pagos-consumer-6f79f8b8f6-pxrvp   1/1     Running       0               144m   10.42.0.13   jarvis             <none>           <none>
+postgres-pagos-0                  1/1     Running       0               144m   10.42.0.21   jarvis             <none>           <none>

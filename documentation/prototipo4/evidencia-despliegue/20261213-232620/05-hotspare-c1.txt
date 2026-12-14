@@ -1,0 +1,10 @@
+endpoints listos ANTES: 3
+borrando pagos-7b8ff5b9d5-c5vd8 ...
+pod "pagos-7b8ff5b9d5-c5vd8" deleted from polebet namespace
+minimo de endpoints listos DURANTE el borrado: 2  (debe ser >=1: las otras replicas siguen atendiendo)
+endpoints listos DESPUES (el ReplicaSet repone): 3
+NAME                     READY   STATUS        RESTARTS   AGE   IP           NODE     NOMINATED NODE   READINESS GATES
+pagos-7b8ff5b9d5-c5c8p   1/1     Running       0          32s   10.42.3.19   kali     <none>           <none>
+pagos-7b8ff5b9d5-jcxmz   1/1     Running       0          49s   10.42.3.18   kali     <none>           <none>
+pagos-7b8ff5b9d5-s8qzt   1/1     Running       0          42s   10.42.0.46   jarvis   <none>           <none>
+pagos-85899c7887-qtph5   2/2     Terminating   0          63m   10.42.1.18   fedora   <none>           <none>

@@ -1,0 +1,17 @@
+NAME                   TYPE           CLUSTER-IP      EXTERNAL-IP     PORT(S)                      AGE
+admin                  ClusterIP      10.43.84.40     <none>          8003/TCP                     144m
+front                  ClusterIP      10.43.68.98     <none>          3000/TCP                     144m
+front-headless         ClusterIP      None            <none>          3000/TCP                     144m
+gateway                LoadBalancer   10.43.215.224   100.77.200.64   80:30248/TCP,443:32572/TCP   144m
+gateway-interno        ClusterIP      10.43.255.214   <none>          8080/TCP                     144m
+ingestor               ClusterIP      10.43.5.160     <none>          8002/TCP                     144m
+mongo                  ClusterIP      None            <none>          27017/TCP                    144m
+motor                  ClusterIP      10.43.131.86    <none>          8080/TCP                     144m
+orquestador            ClusterIP      10.43.18.243    <none>          8081/TCP                     144m
+orquestador-headless   ClusterIP      None            <none>          8081/TCP                     144m
+pagos                  ClusterIP      10.43.224.236   <none>          8000/TCP                     144m
+postgres-pagos         ClusterIP      None            <none>          5432/TCP                     144m
+postgres-usuarios      ClusterIP      None            <none>          5432/TCP                     144m
+rabbitmq               ClusterIP      None            <none>          5672/TCP                     144m
+redis                  ClusterIP      None            <none>          6379/TCP                     144m
+usuarios               ClusterIP      10.43.14.58     <none>          8001/TCP                     144m

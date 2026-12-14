@@ -1,0 +1,41 @@
+# Service gateway: debe ser el unico LoadBalancer; gateway-interno ClusterIP 8080
+NAME              TYPE           CLUSTER-IP      EXTERNAL-IP     PORT(S)                      AGE
+gateway           LoadBalancer   10.43.215.224   100.77.200.64   80:30248/TCP,443:32572/TCP   144m
+gateway-interno   ClusterIP      10.43.255.214   <none>          8080/TCP                     144m
+
+# Tipos de Service (solo gateway debe salir del cluster - S2)
+NOMBRE                 TIPO
+admin                  ClusterIP
+front                  ClusterIP
+front-headless         ClusterIP
+gateway                LoadBalancer
+gateway-interno        ClusterIP
+ingestor               ClusterIP
+mongo                  ClusterIP
+motor                  ClusterIP
+orquestador            ClusterIP
+orquestador-headless   ClusterIP
+pagos                  ClusterIP
+postgres-pagos         ClusterIP
+postgres-usuarios      ClusterIP
+rabbitmq               ClusterIP
+redis                  ClusterIP
+usuarios               ClusterIP
+
+# /health por el 8080 interno
+{"estado":"ok","servicio":"gateway"}
+# 80 -> 301 a HTTPS (S1)
+  HTTP/1.1 301 Moved Permanently
+  Location: https://127.0.0.1/algo
+# 443: Server sin version (S2)
+  Server: nginx
+# resolver y destinos con FQDN del cluster (M1/M2)
+# ejemplo si Kubernetes reprograma un pod), usando el resolver de cada pool.
+#   GATEWAY_SUFIJO_DNS  sufijo de los nombres de los servicios. El resolver de
+# "resolve" hace que Nginx vuelva a resolver el nombre si cambia (por
+    resolver kube-dns.kube-system.svc.cluster.local valid=10s;
+    set $admin http://admin.polebet.svc.cluster.local:8003;
+    set $motor http://motor.polebet.svc.cluster.local:8080;
+    set $usuarios http://usuarios.polebet.svc.cluster.local:8001;
+# usuarios.polebet.svc.cluster.local:8001, porque el resolver de Nginx no usa
+    # Variable + resolver (como en rutas.conf): Nginx arranca aunque Admin no esté.

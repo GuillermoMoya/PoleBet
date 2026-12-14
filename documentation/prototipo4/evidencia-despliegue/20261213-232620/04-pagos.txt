@@ -1,0 +1,25 @@
+# 3 replicas de Pagos (C1 Hot Spare)
+NAME                     READY   STATUS        RESTARTS        AGE    IP           NODE               NOMINATED NODE   READINESS GATES
+pagos-7b8ff5b9d5-c5vd8   1/1     Running       0               5s     10.42.2.13   cosqmint-desktop   <none>           <none>
+pagos-7b8ff5b9d5-jcxmz   1/1     Running       0               16s    10.42.3.18   kali               <none>           <none>
+pagos-7b8ff5b9d5-s8qzt   1/1     Running       0               9s     10.42.0.46   jarvis             <none>           <none>
+pagos-85899c7887-jlhsf   2/2     Terminating   2 (3m25s ago)   8m6s   10.42.0.43   jarvis             <none>           <none>
+pagos-85899c7887-qtph5   2/2     Terminating   0               62m    10.42.1.18   fedora             <none>           <none>
+pagos-85899c7887-wt678   2/2     Terminating   0               63m    10.42.2.9    cosqmint-desktop   <none>           <none>
+
+# endpoints del Service pagos (deben ser 3 IPs listas)
+10.42.2.9 ready=false
+10.42.1.18 ready=false
+10.42.0.43 ready=false
+10.42.3.18 ready=true
+10.42.0.46 ready=true
+10.42.2.13 ready=true
+
+# /health 200, /internal/* 401 sin token (S4), /docs 404 (S2)
+/health -> 200
+/internal/wallets/00000000-0000-0000-0000-000000000000 -> 401
+/docs -> 404
+# tokens del pod (solo DESDE_*; S4)
+TOKEN_DESDE_MOTOR TOKEN_DESDE_ORQUESTADOR 
+# usuario sin privilegios
+uid=10001(app) gid=10001(app) groups=10001(app)
