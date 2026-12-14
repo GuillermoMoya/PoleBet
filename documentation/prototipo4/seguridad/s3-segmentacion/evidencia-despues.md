@@ -4,9 +4,11 @@
 
 **Estado capturado:** NetworkPolicy aplicadas sobre el namespace `polebet`
 
-> El "antes" es el del P3 (tag `p3-final`,
-> [`documentation/prototipo3/escenario-3-segmentacion/antes/`](../../../prototipo3/escenario-3-segmentacion/antes/evidencia-antes.md)).
-> Aquí solo va el "después" sobre Kubernetes. Todos los comandos son de solo lectura.
+> El "antes" es el del P3 (tag `p3-final`): el sistema **ya segmentado** en Docker
+> Compose,
+> [`documentation/prototipo3/escenario-3-segmentacion/despues/`](../../../prototipo3/escenario-3-segmentacion/despues/evidencia-despues.md).
+> Aquí solo va el "después" sobre Kubernetes, que reproduce esa misma segmentación con
+> NetworkPolicy. Todos los comandos son de solo lectura.
 
 Los comandos del P3 usaban `docker exec arqui_<servicio>`; en el P4 pasan a
 `kubectl -n polebet exec deploy/<servicio> --`.
@@ -26,11 +28,13 @@ kubectl -n polebet get networkpolicy
 
 ---
 
-## A. Violaciones de alcance: ahora dan timeout
+## A. Violaciones de alcance: ahora las corta la NetworkPolicy
 
 Las mismas violaciones del *antes* (sección A del P3) ahora no conectan. CoreDNS
-resuelve el nombre, pero la NetworkPolicy corta la conexión: **timeout**, no
-`bad address`.
+resuelve el nombre, pero la NetworkPolicy corta la conexión: **`Connection refused`**,
+no `bad address`. El controlador de red de k3s (kube-router) hace *reject* del
+paquete, así que `wget` falla de inmediato con `can't connect ... Connection refused`
+y sale con código 1, en vez de quedarse esperando hasta el timeout.
 
 ### A1. Gateway → consola de RabbitMQ (`:15672`)
 
@@ -38,8 +42,7 @@ resuelve el nombre, pero la NetworkPolicy corta la conexión: **timeout**, no
 kubectl -n polebet exec deploy/gateway -- wget -T 3 -qO- http://rabbitmq:15672
 ```
 
-**Resultado esperado:** ✅ se agota el tiempo (`download timed out`) — el Gateway no
-alcanza RabbitMQ.
+**Resultado esperado:** ✅ `Connection refused` — el Gateway no alcanza RabbitMQ.
 
 ![Gateway no alcanza RabbitMQ](img/01-gateway-rabbitmq.png)
 
@@ -49,7 +52,7 @@ alcanza RabbitMQ.
 kubectl -n polebet exec deploy/gateway -- wget -T 3 -qO- http://pagos:8000/health
 ```
 
-**Resultado esperado:** ✅ timeout — el Gateway no alcanza Pagos.
+**Resultado esperado:** ✅ `Connection refused` — el Gateway no alcanza Pagos.
 
 ![Gateway no alcanza Pagos](img/02-gateway-pagos.png)
 
@@ -61,7 +64,7 @@ El Front solo debe hablar con el Gateway (8080).
 kubectl -n polebet exec deploy/front -- wget -T 3 -qO- http://orquestador:8081/health
 ```
 
-**Resultado esperado:** ✅ timeout.
+**Resultado esperado:** ✅ `Connection refused`.
 
 ![Front no alcanza Orquestador](img/03-front-orquestador.png)
 
@@ -71,7 +74,7 @@ kubectl -n polebet exec deploy/front -- wget -T 3 -qO- http://orquestador:8081/h
 kubectl -n polebet exec deploy/front -- wget -T 3 -qO- http://usuarios:8001/health
 ```
 
-**Resultado esperado:** ✅ timeout.
+**Resultado esperado:** ✅ `Connection refused`.
 
 ![Front no alcanza Usuarios](img/04-front-usuarios.png)
 
@@ -164,10 +167,10 @@ kubectl -n polebet exec deploy/ingestor -- wget -T 5 -qO- "https://api.openf1.or
 
 | # | Prueba | En Compose (P3) | En k8s (P4) | Esperado |
 |---|---|---|---|---|
-| A1 | Gateway → RabbitMQ `:15672` | `bad address` | timeout | Cerrar ✅ |
-| A2 | Gateway → Pagos | `bad address` | timeout | Cerrar ✅ |
-| A3 | Front → Orquestador | `bad address` | timeout | Cerrar ✅ |
-| A4 | Front → Usuarios | `bad address` | timeout | Cerrar ✅ |
+| A1 | Gateway → RabbitMQ `:15672` | `bad address` | `Connection refused` | Cerrar ✅ |
+| A2 | Gateway → Pagos | `bad address` | `Connection refused` | Cerrar ✅ |
+| A3 | Front → Orquestador | `bad address` | `Connection refused` | Cerrar ✅ |
+| A4 | Front → Usuarios | `bad address` | `Connection refused` | Cerrar ✅ |
 | A5 | Postgres → Internet | `SERVFAIL` | sin salida | Cerrar ✅ |
 | A6 | Orquestador → Internet | n/a | sin salida | Cerrar ✅ |
 
@@ -181,6 +184,7 @@ kubectl -n polebet exec deploy/ingestor -- wget -T 5 -qO- "https://api.openf1.or
 | B4 | DNS (CoreDNS) | resuelve | Seguir ✅ |
 | B5 | Ingestor → Internet | descarga OpenF1 | Seguir ✅ |
 
-El cambio frente al P3: el bloqueo pasa de `bad address` (no resolvía) a **timeout**
-(resuelve, pero la NetworkPolicy corta). La segmentación se mantiene y los enlaces
+El cambio frente al P3: el bloqueo pasa de `bad address` (no resolvía) a
+**`Connection refused`** (CoreDNS resuelve el nombre, pero la NetworkPolicy hace que
+kube-router rechace la conexión). La segmentación se mantiene y los enlaces
 legítimos siguen.
