@@ -1,0 +1,70 @@
+
+
+  █ THRESHOLDS 
+
+    http_req_duration{ruta:billetera}
+    ✓ 'p(95)>=0' p(95)=9.61s
+
+    http_req_duration{ruta:compra}
+    ✓ 'p(95)>=0' p(95)=9.62s
+
+    http_req_duration{ruta:posiciones}
+    ✓ 'p(95)>=0' p(95)=20.27ms
+
+    http_req_failed{ruta:billetera}
+    ✓ 'rate>=0' rate=40.62%
+
+    http_req_failed{ruta:compra}
+    ✓ 'rate>=0' rate=43.98%
+
+    http_req_failed{ruta:posiciones}
+    ✓ 'rate>=0' rate=0.00%
+
+    ws_cortes
+    ✓ 'count>=0' count=0
+
+
+  █ TOTAL RESULTS 
+
+    checks_total.......: 1968   16.352121/s
+    checks_succeeded...: 71.39% 1405 out of 1968
+    checks_failed......: 28.60% 563 out of 1968
+
+    ✓ posiciones responde (200/404)
+    ✗ billetera 200
+      ↳  59% — ✓ 668 / ✗ 457
+    ✗ compra 201
+      ↳  56% — ✓ 135 / ✗ 106
+    ✓ ws abrio (101)
+
+    HTTP
+    http_req_duration..............: avg=2.96s    min=5.99ms  med=18.25ms  p(90)=9.61s   p(95)=9.61s   p(99)=9.62s   max=9.62s  
+      { expected_response:true }...: avg=301.95ms min=5.99ms  med=14.22ms  p(90)=46.06ms p(95)=3.21s   p(99)=6.63s   max=6.66s  
+      { ruta:billetera }...........: avg=4.2s     min=7.24ms  med=24.51ms  p(90)=9.61s   p(95)=9.61s   p(99)=9.62s   max=9.62s  
+      { ruta:compra }..............: avg=4.53s    min=16.59ms med=104.05ms p(90)=9.62s   p(95)=9.62s   p(99)=9.62s   max=9.62s  
+      { ruta:posiciones }..........: avg=13.07ms  min=5.99ms  med=12.18ms  p(90)=18.05ms p(95)=20.27ms p(99)=31.88ms max=71.49ms
+    http_req_failed................: 28.64% 564 out of 1969
+      { ruta:billetera }...........: 40.62% 457 out of 1125
+      { ruta:compra }..............: 43.98% 106 out of 241
+      { ruta:posiciones }..........: 0.00%  0 out of 601
+    http_reqs......................: 1969   16.36043/s
+
+    EXECUTION
+    dropped_iterations.............: 76     0.631484/s
+    iteration_duration.............: avg=3.02s    min=6.19ms  med=18.75ms  p(90)=9.61s   p(95)=9.61s   p(99)=9.62s   max=1m58s  
+    iterations.....................: 1968   16.352121/s
+    vus............................: 0      min=0           max=115
+    vus_max........................: 137    min=61          max=137
+
+    NETWORK
+    data_received..................: 763 kB 6.3 kB/s
+    data_sent......................: 955 kB 7.9 kB/s
+
+    WEBSOCKET
+    ws_connecting..................: avg=19.24ms  min=19.24ms med=19.24ms  p(90)=19.24ms p(95)=19.24ms p(99)=19.24ms max=19.24ms
+    ws_cortes......................: 0      0/s
+    ws_session_duration............: avg=1m58s    min=1m58s   med=1m58s    p(90)=1m58s   p(95)=1m58s   p(99)=1m58s   max=1m58s  
+    ws_sessions....................: 1      0.008309/s
+
+
+

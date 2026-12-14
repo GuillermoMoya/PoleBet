@@ -1,6 +1,7 @@
-"""Escenario C4 (P4): graficas antes/despues a partir de las salidas de scripts/correr_c4.sh.
+"""Escenario C4 (P4): graficas antes/despues a partir de las salidas de scripts/correr_c4.sh
+(Compose) o de scripts/correr_c4_k8s.sh (Kubernetes).
 
-Genera en documentation/prototipo4/c4-circuit-breaker/:
+Genera en la carpeta del escenario (por defecto documentation/prototipo4/c4-circuit-breaker/):
   c4-latencia.png   p95 por segundo de GET /api/billetera (Orquestador -> Pagos)
   c4-en-vuelo.png   conexiones abiertas Gateway -> Orquestador (peticiones colgadas)
 
@@ -9,10 +10,14 @@ El eje x es el segundo de la prueba; la franja gris es la ventana con Pagos colg
 Uso, desde la raiz del repo (sin instalar nada):
   docker run --rm -v "$PWD:/repo" -w /repo python:3.12-slim \
     sh -c "pip install -q matplotlib && python scripts/graficar_c4.py"
+
+Para la evidencia de Kubernetes se le pasa la carpeta:
+  ... python scripts/graficar_c4.py documentation/prototipo4/c4-circuit-breaker/k8s
 """
 import csv
 import gzip
 import os
+import sys
 from collections import defaultdict
 
 import matplotlib
@@ -20,8 +25,9 @@ import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt  # noqa: E402
 
-BASE = "documentation/prototipo4/c4-circuit-breaker"
-FASES = [("antes", "Antes (sin breaker)", "#2a78d6"), ("despues", "Después (con breaker)", "#eb6834")]
+BASE = sys.argv[1].rstrip("/") if len(sys.argv) > 1 else "documentation/prototipo4/c4-circuit-breaker"
+TODAS = [("antes", "Antes (sin breaker)", "#2a78d6"), ("despues", "Después (con breaker)", "#eb6834")]
+FASES = []  # las de TODAS que tienen salidas; la llena main()
 TEXTO, TEXTO2, MUTED, GRID, FONDO = "#0b0b0b", "#52514e", "#898781", "#e1e0d9", "#fcfcfb"
 
 
@@ -29,6 +35,16 @@ def linea_de_tiempo(fase):
     """Lee linea-de-tiempo.txt: {evento: segundo epoch}."""
     with open(f"{BASE}/{fase}/salidas/linea-de-tiempo.txt") as f:
         return {e: int(t) for t, e in (l.split() for l in f if l.strip())}
+
+
+def etiqueta_falla():
+    """Texto de la franja gris: como fallo Pagos (modo.txt lo escribe correr_c4_k8s.sh)."""
+    try:
+        with open(f"{BASE}/{FASES[0][0]}/salidas/modo.txt") as f:
+            modo = f.read().strip()
+    except FileNotFoundError:
+        return "Pagos colgado (docker pause)"
+    return "Pagos colgado (pod que no responde)" if modo == "colgado" else "Pagos con 0 réplicas"
 
 
 def p95_por_segundo(fase, ruta):
@@ -68,10 +84,10 @@ def base_grafica(titulo, ylabel):
     fig, ax = plt.subplots(figsize=(9, 4.2), dpi=150)
     fig.patch.set_facecolor(FONDO)
     ax.set_facecolor(FONDO)
-    t = linea_de_tiempo("antes")
+    t = linea_de_tiempo(FASES[0][0])
     pausa, vuelta = t["pausa"] - t["inicio"], t["vuelta"] - t["inicio"]
     ax.axvspan(pausa, vuelta, color=GRID, alpha=0.6, lw=0)
-    ax.text((pausa + vuelta) / 2, 1.01, "Pagos colgado (docker pause)", transform=ax.get_xaxis_transform(),
+    ax.text((pausa + vuelta) / 2, 1.01, etiqueta_falla(), transform=ax.get_xaxis_transform(),
             ha="center", va="bottom", fontsize=8.5, color=TEXTO2)
     ax.set_title(titulo, loc="left", fontsize=11.5, color=TEXTO, pad=22)
     ax.set_xlabel("segundo de la prueba", color=TEXTO2, fontsize=9)
@@ -83,7 +99,7 @@ def base_grafica(titulo, ylabel):
     for lado in ("left", "bottom"):
         ax.spines[lado].set_color(MUTED)
     ax.tick_params(colors=MUTED, labelsize=8.5)
-    ax.set_xlim(0, 122)
+    ax.set_xlim(0, t.get("fin", t["inicio"] + 120) - t["inicio"] + 1)
     return fig, ax
 
 
@@ -98,6 +114,10 @@ def cerrar(fig, ax, nombre):
 
 def main():
     """Genera las dos graficas."""
+    # Solo las fases con salidas: en el cluster del equipo puede correrse solo "despues".
+    FASES.extend(f for f in TODAS if os.path.exists(f"{BASE}/{f[0]}/salidas/linea-de-tiempo.txt"))
+    if not FASES:
+        sys.exit(f"no hay salidas en {BASE}/antes ni en {BASE}/despues")
     fig, ax = base_grafica("GET /api/billetera — p95 por segundo (escala logarítmica)", "p95 (ms)")
     for fase, nombre, color in FASES:
         xs, ys = p95_por_segundo(fase, "billetera")
@@ -110,13 +130,21 @@ def main():
     cerrar(fig, ax, "c4-latencia.png")
 
     fig, ax = base_grafica("Peticiones en vuelo Gateway → Orquestador", "conexiones abiertas")
+    techo = 0
     for fase, nombre, color in FASES:
         xs, ys = en_vuelo(fase)
         ax.plot(xs, ys, color=color, lw=2, label=nombre)
         pico = max(ys)
-        ax.annotate(f"máx. {pico}", (xs[ys.index(pico)], pico), textcoords="offset points",
-                    xytext=(6, 4), fontsize=8.5, color=TEXTO2)
-    ax.set_ylim(0, None)
+        x_pico = xs[ys.index(pico)]
+        # Un pico en el último tercio quedaría bajo la leyenda (arriba a la
+        # derecha): la etiqueta va a su izquierda y se deja aire arriba.
+        a_la_derecha = x_pico > ax.get_xlim()[1] * 2 / 3
+        ax.annotate(f"máx. {pico}", (x_pico, pico), textcoords="offset points",
+                    xytext=(-6, 4) if a_la_derecha else (6, 4), ha="right" if a_la_derecha else "left",
+                    fontsize=8.5, color=TEXTO2)
+        if a_la_derecha:
+            techo = max(techo, pico * 1.25)
+    ax.set_ylim(0, techo or None)
     cerrar(fig, ax, "c4-en-vuelo.png")
 
 

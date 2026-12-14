@@ -1,0 +1,6 @@
+NAME                           READY   STATUS    RESTARTS   AGE     IP           NODE         NOMINATED NODE   READINESS GATES
+motor-7f54bb88c4-hzdsk         1/1     Running   0          2m20s   10.42.0.37   k3s-prueba   <none>           <none>
+orquestador-644c78d9f7-sfb2l   1/1     Running   0          2m21s   10.42.0.36   k3s-prueba   <none>           <none>
+pagos-7ffc84b68b-52z84         1/1     Running   0          44s     10.42.0.40   k3s-prueba   <none>           <none>
+pagos-7ffc84b68b-9rqds         1/1     Running   0          44s     10.42.0.41   k3s-prueba   <none>           <none>
+pagos-7ffc84b68b-vvzkk         1/1     Running   0          44s     10.42.0.39   k3s-prueba   <none>           <none>

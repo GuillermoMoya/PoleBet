@@ -1,0 +1,17 @@
+[pod/motor-85568c5bd9-n8gqw/motor] 2026/12/14 01:31:42 cliente WS conectado user_id="1fde7a2a-c595-40a4-8d92-7e3435c94df8" (total=1)
+[pod/motor-85568c5bd9-n8gqw/motor] 2026/12/14 01:32:15 HU2-10: listar mercados por liquidar: pagos no esta disponible: Get "http://pagos:8000/internal/markets?status=cerrado&resuelto=true&limit=50": net/http: request canceled (Client.Timeout exceeded while awaiting headers)
+[pod/motor-85568c5bd9-n8gqw/motor] 2026/12/14 01:32:20 HU2-10: listar mercados por liquidar: pagos no esta disponible: Get "http://pagos:8000/internal/markets?status=cerrado&resuelto=true&limit=50": net/http: request canceled (Client.Timeout exceeded while awaiting headers)
+[pod/motor-85568c5bd9-n8gqw/motor] 2026/12/14 01:32:25 HU2-10: listar mercados por liquidar: pagos no esta disponible: Get "http://pagos:8000/internal/markets?status=cerrado&resuelto=true&limit=50": context deadline exceeded
+[pod/motor-85568c5bd9-n8gqw/motor] 2026/12/14 01:32:30 HU2-10: listar mercados por liquidar: pagos no esta disponible: Get "http://pagos:8000/internal/markets?status=cerrado&resuelto=true&limit=50": net/http: request canceled (Client.Timeout exceeded while awaiting headers)
+[pod/motor-85568c5bd9-n8gqw/motor] 2026/12/14 01:32:35 circuito hacia pagos: cerrado -> abierto
+[pod/motor-85568c5bd9-n8gqw/motor] 2026/12/14 01:32:35 HU2-10: listar mercados por liquidar: pagos no esta disponible: Get "http://pagos:8000/internal/markets?status=cerrado&resuelto=true&limit=50": net/http: request canceled (Client.Timeout exceeded while awaiting headers)
+[pod/motor-85568c5bd9-n8gqw/motor] 2026/12/14 01:32:35 HU2-10: listar mercados por liquidar: pagos no esta disponible: Get "http://pagos:8000/internal/markets?status=cerrado&resuelto=true&limit=50": circuito abierto hacia pagos
+[pod/motor-85568c5bd9-n8gqw/motor] 2026/12/14 01:32:40 HU2-10: listar mercados por liquidar: pagos no esta disponible: Get "http://pagos:8000/internal/markets?status=cerrado&resuelto=true&limit=50": circuito abierto hacia pagos
+[pod/motor-85568c5bd9-n8gqw/motor] 2026/12/14 01:32:45 HU2-10: listar mercados por liquidar: pagos no esta disponible: Get "http://pagos:8000/internal/markets?status=cerrado&resuelto=true&limit=50": circuito abierto hacia pagos
+[pod/motor-85568c5bd9-n8gqw/motor] 2026/12/14 01:32:50 HU2-10: listar mercados por liquidar: pagos no esta disponible: Get "http://pagos:8000/internal/markets?status=cerrado&resuelto=true&limit=50": circuito abierto hacia pagos
+[pod/motor-85568c5bd9-n8gqw/motor] 2026/12/14 01:32:55 HU2-10: listar mercados por liquidar: pagos no esta disponible: Get "http://pagos:8000/internal/markets?status=cerrado&resuelto=true&limit=50": circuito abierto hacia pagos
+[pod/motor-85568c5bd9-n8gqw/motor] 2026/12/14 01:33:00 HU2-10: listar mercados por liquidar: pagos no esta disponible: Get "http://pagos:8000/internal/markets?status=cerrado&resuelto=true&limit=50": circuito abierto hacia pagos
+[pod/motor-85568c5bd9-n8gqw/motor] 2026/12/14 01:33:05 HU2-10: listar mercados por liquidar: pagos no esta disponible: Get "http://pagos:8000/internal/markets?status=cerrado&resuelto=true&limit=50": circuito abierto hacia pagos
+[pod/motor-85568c5bd9-n8gqw/motor] 2026/12/14 01:33:10 circuito hacia pagos: abierto -> semiabierto
+[pod/motor-85568c5bd9-n8gqw/motor] 2026/12/14 01:33:10 circuito hacia pagos: semiabierto -> cerrado
+[pod/motor-85568c5bd9-n8gqw/motor] 2026/12/14 01:33:40 cliente WS desconectado user_id="1fde7a2a-c595-40a4-8d92-7e3435c94df8" (total=0)

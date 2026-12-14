@@ -1,0 +1,12 @@
+# 2026-12-14T01:31:38Z  fase=despues  modo=colgado  replicas_pagos=3
+NAME                           READY   STATUS    RESTARTS   AGE     IP           NODE         NOMINATED NODE   READINESS GATES
+gateway-778c5cb85d-zcktk       1/1     Running   0          3m45s   10.42.0.35   k3s-prueba   <none>           <none>
+motor-85568c5bd9-n8gqw         1/1     Running   0          10s     10.42.0.43   k3s-prueba   <none>           <none>
+orquestador-74b75cddf6-tcsn5   1/1     Running   0          12s     10.42.0.42   k3s-prueba   <none>           <none>
+pagos-7ffc84b68b-52z84         1/1     Running   0          66s     10.42.0.40   k3s-prueba   <none>           <none>
+pagos-7ffc84b68b-9rqds         1/1     Running   0          66s     10.42.0.41   k3s-prueba   <none>           <none>
+pagos-7ffc84b68b-vvzkk         1/1     Running   0          66s     10.42.0.39   k3s-prueba   <none>           <none>
+
+POD                            IMAGEN                                       DIGEST
+motor-85568c5bd9-n8gqw         docker.io/polebet2e/polebet-motor:p4         docker.io/polebet2e/polebet-motor@sha256:5098cc969fb8dbcc817705ffcdd804dd1784ea90615832ca048e0cbf9e6bb1a1
+orquestador-74b75cddf6-tcsn5   docker.io/polebet2e/polebet-orquestador:p4   docker.io/polebet2e/polebet-orquestador@sha256:3d3db04524b0b793bc31afbe25a3b84540d1fb2d8c89ff1c1e4c5ecb12e7e209

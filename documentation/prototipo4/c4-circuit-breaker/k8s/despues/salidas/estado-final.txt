@@ -1,0 +1,6 @@
+NAME                          READY   STATUS    RESTARTS      AGE   IP           NODE               NOMINATED NODE   READINESS GATES
+motor-54687bf9d4-2qw7k        1/1     Running   3 (37m ago)   38m   10.42.0.14   jarvis             <none>           <none>
+orquestador-6bcccfb78-sdf8b   1/1     Running   0             38m   10.42.1.5    fedora             <none>           <none>
+pagos-7b8ff5b9d5-68h29        1/1     Running   0             42s   10.42.3.6    kali               <none>           <none>
+pagos-7b8ff5b9d5-hgvd4        1/1     Running   0             42s   10.42.2.4    cosqmint-desktop   <none>           <none>
+pagos-7b8ff5b9d5-rjtxk        1/1     Running   0             42s   10.42.0.23   jarvis             <none>           <none>

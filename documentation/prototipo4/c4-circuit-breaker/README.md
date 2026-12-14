@@ -161,6 +161,27 @@ cuesta al jugador y al sistema enterarse.
 de 3 s, falla y el circuito vuelve a abrirse. Así se comprueba que el circuito no se cierra mientras Pagos
 sigue colgado.
 
+### En Kubernetes
+
+La misma prueba en un k3s de un nodo, con los manifiestos de `main` (Pagos con 3 réplicas, NetworkPolicy, Gateway
+del D1) y `scripts/correr_c4_k8s.sh`. Pagos se cuelga con un pod que acepta conexiones y no responde. Detalle,
+comandos y cómo repetirla en el cluster del equipo: [`k8s-local/README.md`](k8s-local/README.md).
+
+| Medida | Antes | Después |
+|---|---|---|
+| p95 `GET /api/billetera` | 9,61 s | **29 ms** |
+| p95 con el circuito abierto (billetera / compra) | 9,62 s / 9,62 s | **65 ms / 69 ms** |
+| p95 `GET /api/posiciones` | 20,3 ms, 0 % de fallos | 22,7 ms, 0 % de fallos |
+| Peticiones en vuelo Gateway → Orquestador (máx.) | 114 | **30** |
+| Recuperación tras volver Pagos | — | **4 s**, sola |
+| Cortes del WebSocket | 0 | 0 |
+
+El después se repitió en el **cluster del equipo** (4 nodos por Tailscale), con el mismo comportamiento del
+breaker: se abre a los 7 s, la prueba semiabierta falla con Pagos colgado y se cierra solo cuando vuelve.
+Con el circuito abierto la mediana es de 34 ms (billetera) y 36 ms (compra), pero el p95 sube a 186 / 202 ms por
+un tramo de red lenta entre la máquina de k6 y el servidor, que también frenó a posiciones (que no usa Pagos).
+Sin ese tramo, el p95 es de 55 / 47 ms. Detalle: [`k8s/README.md`](k8s/README.md).
+
 ---
 
 ## 6. Qué cambia en las vistas
@@ -175,16 +196,15 @@ sigue colgado.
 
 ## Pendiente y limitaciones
 
-- **Evidencia en Kubernetes.** Esta evidencia se tomó en Compose, como permite el roadmap mientras se desarrolla.
-  Cuando Pagos esté en el cluster (T4-05), se repite con `scripts/correr_c4.sh` adaptado o a mano:
-  - `kubectl scale deploy pagos --replicas=0` hace que Pagos falle **rápido** (el Service no tiene endpoints y
-    la conexión se rechaza). El breaker igual quita los reintentos (600 ms por petición), pero el caso que más
-    cuesta es Pagos **colgado**.
-  - Para reproducir el colgado hay que congelar el proceso **desde el nodo** donde corre el pod (desde adentro
-    no sirve: el PID 1 de un contenedor ignora SIGSTOP): `sudo pkill -STOP -f 'uvicorn app.main:app'` y luego
-    `-CONT`. Es lo mismo que hace `docker pause`. La readiness probe saca el pod del Service tras sus fallos, y
-    mientras tanto el circuito ya lo cortó. Ojo: en ese nodo también corre `pagos-consumer`, que es otro
-    comando (`python -m app.consumer`) y no lo toca este `pkill`.
+- **Antes en el cluster del equipo.** En el cluster de varios nodos solo se corrió el después
+  ([`k8s/`](k8s/README.md)). El antes necesita publicar el Orquestador y el Motor sin breaker con otra
+  etiqueta, porque las imágenes `p4` ya lo traen. Los pasos están en
+  [`k8s-local/README.md`](k8s-local/README.md#repetirla-en-el-cluster-del-equipo).
+- **Latencia por Tailscale.** En el cluster del equipo k6 entra por Tailscale desde otra máquina, y el ruido de
+  esa red se suma al p95. El criterio de menos de 100 ms se muestra con Compose y con el k3s de un nodo.
+- **Caído contra colgado.** `kubectl scale deploy pagos --replicas=0` (`MODO=caido`) hace que Pagos falle
+  **rápido**: el Service no tiene endpoints y la conexión se rechaza. El breaker igual quita los reintentos
+  (600 ms por petición), pero el caso que más cuesta es Pagos **colgado**, que es el que se midió.
 - **Con la malla (D2).** Si Linkerd responde 503 porque no hay endpoints, el circuito lo cuenta como fallo. Los
   reintentos siguen solo en el código (ServiceProfiles sin reintentos), así que no se multiplican.
 - **Con el Hot Spare (C1).** Con 3 réplicas de Pagos, la caída de un pod casi no abre el circuito: el Service
