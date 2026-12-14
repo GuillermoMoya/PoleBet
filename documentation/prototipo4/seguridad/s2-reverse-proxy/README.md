@@ -111,8 +111,8 @@ Lo esperado:
 | PC | Captura |
 |---|---|
 | PC1 | `img/pc1-01-servicios.png` |
-| PC2 (replicación-pagos) | `img/pc2a-01-servicios.png` |
-| PC2 (service-mesh) | `img/pc2b-01-servicios.png` |
+| PC2 (replicación-pagos) | [`img/pc2a-01-servicios.png`](img/pc2a-01-servicios.png) |
+| PC2 (service-mesh) | [`img/pc2b-01-servicios.png`](img/pc2b-01-servicios.png) |
 | PC3 | `img/pc3-01-servicios.png` |
 
 ### 2. Desde fuera del cluster, solo responden 80 y 443
@@ -165,8 +165,8 @@ firewall del host para todo lo que no sea la tailnet (no es parte de este escena
 | PC | Captura |
 |---|---|
 | PC1 | `img/pc1-02-puertos.png` |
-| PC2 (replicación-pagos) | `img/pc2a-02-puertos.png` |
-| PC2 (service-mesh) | `img/pc2b-02-puertos.png` |
+| PC2 (replicación-pagos) | [`img/pc2a-02-puertos.png`](img/pc2a-02-puertos.png) |
+| PC2 (service-mesh) | [`img/pc2b-02-puertos.png`](img/pc2b-02-puertos.png) |
 | PC3 | `img/pc3-02-puertos.png` |
 
 ### 3. Admin responde solo a través del Gateway, por HTTPS verificado
@@ -198,8 +198,8 @@ Si el primer `curl` da `exit=60` o `51`, el certificado no tiene la IP en el SAN
 | PC | Captura |
 |---|---|
 | PC1 | `img/pc1-03-admin-por-gateway.png` |
-| PC2 (replicación-pagos) | `img/pc2a-03-admin-por-gateway.png` |
-| PC2 (service-mesh) | `img/pc2b-03-admin-por-gateway.png` |
+| PC2 (replicación-pagos) | [`img/pc2a-03-admin-por-gateway.png`](img/pc2a-03-admin-por-gateway.png) |
+| PC2 (service-mesh) | [`img/pc2b-03-admin-por-gateway.png`](img/pc2b-03-admin-por-gateway.png) |
 | PC3 | `img/pc3-03-admin-por-gateway.png` |
 
 ### 4. Login, carreras y consultas por `/api/admin/`
@@ -253,8 +253,8 @@ Ingestor/Pagos, ahora entre pods.
 | PC | Captura (sin el token completo) |
 |---|---|
 | PC1 | `img/pc1-04-login-consultas.png` |
-| PC2 (replicación-pagos) | `img/pc2a-04-login-consultas.png` |
-| PC2 (service-mesh) | `img/pc2b-04-login-consultas.png` |
+| PC2 (replicación-pagos) | [`img/pc2a-04-login-consultas.png`](img/pc2a-04-login-consultas.png) |
+| PC2 (service-mesh) | [`img/pc2b-04-login-consultas.png`](img/pc2b-04-login-consultas.png) |
 | PC3 | `img/pc3-04-login-consultas.png` |
 
 ### 5. Sin mapa de la API y sin versión de Nginx
@@ -305,8 +305,8 @@ Lo esperado: `server_tokens off;`.
 | PC | Captura |
 |---|---|
 | PC1 | `img/pc1-05-sin-docs-sin-version.png` |
-| PC2 (replicación-pagos) | `img/pc2a-05-sin-docs-sin-version.png` |
-| PC2 (service-mesh) | `img/pc2b-05-sin-docs-sin-version.png` |
+| PC2 (replicación-pagos) | [`img/pc2a-05-sin-docs-sin-version.png`](img/pc2a-05-sin-docs-sin-version.png) |
+| PC2 (service-mesh) | [`img/pc2b-05-sin-docs-sin-version.png`](img/pc2b-05-sin-docs-sin-version.png) |
 | PC3 | `img/pc3-05-sin-docs-sin-version.png` |
 
 ### 6. Admin no es alcanzable desde un pod cualquiera
@@ -357,7 +357,7 @@ otra respuesta de Admin. Un 401, o un 404 del Orquestador, también cuentan como
 |---|---|
 | PC1 | `img/pc1-06-admin-desde-pods.png` |
 | PC2 (replicación-pagos) | `img/pc2a-06-admin-desde-pods.png` |
-| PC2 (service-mesh) | `img/pc2b-06-admin-desde-pods.png` |
+| PC2 (service-mesh) | [`img/pc2b-06-admin-desde-pods.png`](img/pc2b-06-admin-desde-pods.png) |
 | PC3 | `img/pc3-06-admin-desde-pods.png` |
 
 ### 7. La CLI funciona solo por el Gateway
@@ -429,7 +429,7 @@ de esto se repiten las pruebas 1, 2, 3 y 6: tienen que salir iguales.
 
 | PC | Captura |
 |---|---|
-| PC2 (service-mesh) | `img/pc2b-08-malla.png` |
+| PC2 (service-mesh) | [`img/pc2b-08-malla.png`](img/pc2b-08-malla.png) |
 | PC3 | `img/pc3-08-malla.png` |
 
 ---
@@ -456,6 +456,46 @@ Gateway (T4-04g) y `scripts/k8s-secretos.sh` (T4-03), así que solo se comprobó
 prueba 1 sobre los manifiestos (todo `ClusterIP`, sin `hostPort` ni `hostNetwork`) y
 que en el cluster vivo `linkerd` y `linkerd-viz` no exponen nada. Las demás
 pruebas quedan listas para el PC1.
+
+## Resultado en el cluster del equipo (13 dic, con Linkerd instalado)
+
+| Prueba | Resultado | Captura |
+|---|---|---|
+| 1. Solo el Gateway sale del cluster | Único `LoadBalancer`: `polebet/gateway` (80 y 443, `externalTrafficPolicy: Local`). Ningún `NodePort`. Solo los `svclb-gateway-*` tienen `hostPort` (80 y 443). `gateway-interno` es `ClusterIP` 8080. Los Services de `linkerd-viz` son `ClusterIP` | `pc2b-01` |
+| 2. Desde fuera solo responden 80 y 443 | Desde otra máquina de la tailnet: 80 y 443 abiertos y el resto cerrado (8080, 8003, 8081, 8001, 8000, 3000, 5432, 5672, 15672, 6379, 27017). Abiertos además 6443 y 10250 (k3s, límite documentado) | `pc2b-02` |
+| 3. Admin por el Gateway | `GET /api/admin/health` por `https://100.77.200.64` con `--cacert` da 200; sin la CA, `curl` da exit 60 | `pc2b-03` |
+| 4. Login, carreras y consultas | Login con la clave del Secret `usuarios-env`; `carreras` 200 y `resumen_financiero` 200 | `pc2b-04` |
+| 5. Sin mapa de la API ni versión | `docs`, `redoc` y `openapi.json` dan 404; `Server: nginx` sin versión; 80 redirige con 301; `server_tokens off;` en `nginx -T` | `pc2b-05` |
+| 6. Admin no alcanzable desde un pod | `front` no llega a `admin:8003` (timeout, `exit=1`); el Gateway sí (200); por `gateway-interno:8080/api/admin/health` da 401 | `pc2b-06` |
+| 7. La CLI solo por el Gateway | La CLI entra por `https://100.77.200.64/api/admin` con la CA y carga el resumen financiero; un jugador es rechazado | `pc2b-07` |
+| 8. Después de la malla | Admin con `linkerd-init` y `linkerd-proxy`; el Gateway sin sidecar; los Services no cambian | `pc2b-08` |
+
+**Pendientes del Gateway (revisados en vivo):** el Service `gateway` es `LoadBalancer` con solo 80 y 443 y `externalTrafficPolicy: Local`;
+`gateway-interno` es `ClusterIP` 8080; `endurecimiento.conf` sí entra (`server_tokens off;`); en `/etc/nginx/certs` solo hay `polebet.crt` y
+`polebet.key` (nunca `ca.key` ni `ca.crt`); el pod del Gateway no tiene `hostNetwork` ni `hostPort`.
+
+**Contraejemplos del roadmap revisados:** ningún otro Service `NodePort` o `LoadBalancer`; el 8080 del Gateway no está publicado; el dashboard
+de Linkerd Viz solo se abrió con `port-forward` local y se cerró; el 6443 de k3s queda abierto en la tailnet (límite documentado).
+
+## Estado de las capturas (13 dic, cluster k3s del equipo)
+
+- **PC2 (service-mesh):** `pc2b-01` a `pc2b-06` y `pc2b-08`, corridas contra el cluster con Linkerd instalado. Las pruebas
+  3, 4 y 5 usan la CA nueva (`ca.crt` que regeneró Tomás, con la IP del servidor en el SAN) y entran directo por
+  `https://100.77.200.64`. `pc2b-07` (CLI) sale de la prueba en vivo de la propia CLI
+  (`cargo test --test en_vivo -- --ignored --nocapture`, en `services/cli`) con `POLEBET_ADMIN_URL` y `POLEBET_CA_CERT` apuntando
+  al Gateway: entra el admin y carga el panel «Resumen financiero», y una cuenta de jugador es rechazada. Son las pantallas
+  de la CLI dibujadas por la prueba, no la CLI interactiva.
+  En `pc2b-08` el `linkerd-proxy` de Admin aparece como `initContainer` (sidecar nativo), no en la columna de
+  contenedores; el Gateway no lleva sidecar y los `Services` no cambian.
+- **PC2 (replicación-pagos):** `pc2a-01` a `pc2a-05`, dibujadas de la salida guardada de la corrida anterior a instalar
+  Linkerd (21:36), con la CA y el certificado anteriores, así que usan `--resolve localhost:443:<IP>` porque el SAN no
+  tenía la IP. Falta `pc2a-06`.
+- **PC1 y PC3** no se tomaron: el cluster se montó una sola vez, con todo lo de `main`, y no hay un estado distinto para
+  cada punto de control.
+- Todas son imágenes dibujadas a partir de la salida real de cada comando; no son capturas de pantalla.
+- Contraejemplos revisados: el único Service que no es `ClusterIP` es `gateway` (80 y 443); el 8080 está en
+  `gateway-interno`; todos los Services de `linkerd-viz` son `ClusterIP`; el 6443 y el 10250 de k3s responden en la
+  tailnet (límite ya documentado).
 
 ## Cuándo se corre
 
