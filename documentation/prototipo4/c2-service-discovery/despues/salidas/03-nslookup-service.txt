@@ -1,0 +1,20 @@
+Server:		10.43.0.10
+Address:	10.43.0.10:53
+
+Name:	orquestador.polebet.svc.cluster.local
+Address: 10.43.18.243
+
+** server can't find orquestador.svc.cluster.local: NXDOMAIN
+
+** server can't find orquestador.cluster.local: NXDOMAIN
+
+
+** server can't find orquestador.cluster.local: NXDOMAIN
+
+** server can't find orquestador.svc.cluster.local: NXDOMAIN
+
+** server can't find orquestador.taila7adf5.ts.net: NXDOMAIN
+
+** server can't find orquestador.taila7adf5.ts.net: NXDOMAIN
+
+command terminated with exit code 1

@@ -1,0 +1,10 @@
+Peticiones por código HTTP durante el borrado:
+     66 400
+
+Se espera solo 400 (respuesta del Orquestador): ningún 502, 503, 504 ni 000.
+
+NAME                          READY   STATUS        RESTARTS   AGE   IP           NODE               NOMINATED NODE   READINESS GATES
+orquestador-bf847c8bd-5jkwq   2/2     Running       0          10s   10.42.0.29   jarvis             <none>           <none>
+orquestador-bf847c8bd-fdckl   2/2     Terminating   0          22m   10.42.3.10   kali               <none>           <none>
+orquestador-bf847c8bd-gtqck   2/2     Running       0          22m   10.42.1.14   fedora             <none>           <none>
+orquestador-bf847c8bd-xxf5z   2/2     Running       0          29m   10.42.2.6    cosqmint-desktop   <none>           <none>

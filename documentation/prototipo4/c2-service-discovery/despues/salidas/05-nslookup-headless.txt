@@ -1,0 +1,24 @@
+Server:		10.43.0.10
+Address:	10.43.0.10:53
+
+Name:	orquestador-headless.polebet.svc.cluster.local
+Address: 10.42.2.6
+Name:	orquestador-headless.polebet.svc.cluster.local
+Address: 10.42.3.10
+Name:	orquestador-headless.polebet.svc.cluster.local
+Address: 10.42.1.14
+
+** server can't find orquestador-headless.svc.cluster.local: NXDOMAIN
+
+** server can't find orquestador-headless.cluster.local: NXDOMAIN
+
+** server can't find orquestador-headless.svc.cluster.local: NXDOMAIN
+
+
+** server can't find orquestador-headless.taila7adf5.ts.net: NXDOMAIN
+
+** server can't find orquestador-headless.cluster.local: NXDOMAIN
+
+** server can't find orquestador-headless.taila7adf5.ts.net: NXDOMAIN
+
+command terminated with exit code 1
