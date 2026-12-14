@@ -1,0 +1,13 @@
+Escenario C1 - Hot Spare de Pagos: 3 corridas reales (caida de un pod bajo carga)
+Carga: 1 peticion cada 0.2s a /health durante 30s; pod borrado en ~12s.
+corrida   fase     peticiones     OK   fallos  corte(s)
+1         ANTES           150    143        7       3.0
+1         DESPUES         150    150        0       0.0
+2         ANTES           150    139       11       6.0
+2         DESPUES         150    150        0       0.0
+3         ANTES           150    146        4       2.0
+3         DESPUES         150    150        0       0.0
+
+PROMEDIOS de 3 corridas:
+  ANTES   (1 replica): peticiones=150  OK=143  fallos=7.3  corte=3.7s
+  DESPUES (3 replicas): peticiones=150  OK=150  fallos=0.0  corte=0.0s

@@ -1,0 +1,4 @@
+NAME                     READY   STATUS    RESTARTS   AGE   IP           NODE              NOMINATED NODE   READINESS GATES
+pagos-7b8ff5b9d5-c8bnn   1/1     Running   0          60s   10.42.0.28   desktop-7nsehoj   <none>           <none>
+pagos-7b8ff5b9d5-gm8qj   1/1     Running   0          10s   10.42.0.30   desktop-7nsehoj   <none>           <none>
+pagos-7b8ff5b9d5-k5g4d   1/1     Running   0          10s   10.42.0.29   desktop-7nsehoj   <none>           <none>

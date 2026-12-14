@@ -1,0 +1,2 @@
+NAME                     READY   STATUS             RESTARTS      AGE     IP           NODE              NOMINATED NODE   READINESS GATES
+pagos-7b8ff5b9d5-4cpdc   0/1     CrashLoopBackOff   1 (78s ago)   5m55s   10.42.0.25   desktop-7nsehoj   <none>           <none>

@@ -1,0 +1,1 @@
+DESPUES  replicas=3  peticiones=97  OK=97  fallos=0  corte=0.0s

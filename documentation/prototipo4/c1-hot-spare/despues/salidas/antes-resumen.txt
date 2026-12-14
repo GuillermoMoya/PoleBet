@@ -1,0 +1,1 @@
+ANTES    replicas=1  peticiones=200  OK=190  fallos=10  corte=20.0s
